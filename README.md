@@ -1,9 +1,7 @@
 # RoadMath - Daily Math Challenges
 
-<img width="1887" height="907" alt="Screenshot_1" src="https://github.com/user-attachments/assets/a6471a76-057c-417f-83cd-4c9057889e51" />
-
-<img width="1891" height="893" alt="Screenshot_2" src="https://github.com/user-attachments/assets/224e03af-ec5f-46c2-aab3-a2b867f0d0d7" />
-
+<img width="1908" height="911" alt="2" src="https://github.com/user-attachments/assets/f72dfc51-0324-4be8-bc56-32e60ed48ac4" />
+<img width="1903" height="909" alt="1" src="https://github.com/user-attachments/assets/f571a407-970f-489e-a7f6-9dea41e9db24" />
 
 RoadMath is a free educational web application designed to improve mathematical reasoning through daily challenges. The platform provides three questions every day, organized by difficulty, with detailed solutions and tools to track learning progress over time.
 
@@ -12,20 +10,24 @@ RoadMath is a free educational web application designed to improve mathematical 
 ## Key Features
 
 - **Daily Challenges**: Three mathematical questions per day, divided into easy, medium, and hard difficulty levels.
-- **Detailed Solutions**: Step-by-step explanations displayed after submitting an answer.
+- **Detailed Solutions**: Step-by-step mathematical explanations displayed after submitting an answer.
 - **Interactive Whiteboard**: A digital workspace for calculations, drawings, and mathematical reasoning.
 - **Resolution Timer**: Optional time tracking for each question.
 - **Performance Statistics**: Track accuracy, study streaks, completed challenges, and performance by subject and difficulty.
 - **Review Recommendations**: Identification of subjects that require further practice based on previous answers.
-- **Progress History**: Persistent learning statistics and daily challenge results.
-- **Customizable Interface**: Light and dark themes with a responsive design.
+- **Google Authentication**: Optional sign-in with a Google account.
+- **Progress Synchronization**: Save and access learning progress across devices.
+- **History Import**: Import previous browser activity with server-side answer validation.
+- **Guest Mode**: Access daily challenges without creating an account.
+- **Customizable Interface**: Light, dark, and system themes with a responsive design.
 
 ## Technologies Used
 
 - **Frontend**: React, Next.js, TypeScript, Tailwind CSS
 - **Backend**: Next.js, Node.js, PostgreSQL
-- **Database**: Supabase
+- **Database and Authentication**: Supabase, Supabase Auth
 - **Mathematical Rendering**: KaTeX
+- **Icons**: Lucide React
 - **Tools**: Docker, npm, Git, GitHub Actions
 - **Deployment**: Vercel
 
@@ -39,11 +41,9 @@ RoadMath is a free educational web application designed to improve mathematical 
 
 ## Prerequisites
 
-Before starting, install:
-
-- Node.js
+- Node.js 26.x
 - npm
-- Docker Desktop
+- Docker Desktop (for local database development)
 - Git
 
 ## Project Setup
@@ -73,9 +73,17 @@ npm run dev
 
 A new challenge becomes available every day according to the America/Sao_Paulo timezone.
 
-After submitting an answer, the application displays the correct alternative and its mathematical explanation. Learning progress is stored locally and accumulated across multiple days.
+After submitting an answer, the application displays the correct alternative and its mathematical explanation. Answer validation is performed on the server.
 
-Question correction is performed on the server, preventing correct answers and solutions from being exposed before submission.
+Guest progress is stored locally in the browser. Users can optionally sign in with Google to synchronize their progress across devices and import previous answers.
+
+## Documentation
+
+- [Question Bank Architecture](docs/architecture/question-bank.md)
+- [Local Development](docs/development/local-setup.md)
+- [Database](docs/development/database.md)
+- [Testing](docs/development/testing.md)
+- [Account Integration](docs/development/accounts.md)
 
 ## Project Status
 
