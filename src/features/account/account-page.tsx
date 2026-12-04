@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown, CircleAlert, CircleCheck, Layers, LogOut, Trash2 } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import localFont from "next/font/local";
@@ -24,11 +25,14 @@ const messages: Record<string, string> = {
   references: "O histórico contém respostas que não correspondem a desafios publicados. As respostas já importadas foram preservadas.",
 };
 
-const primary = "min-h-11 w-fit rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground enabled:hover:bg-primary-hover disabled:cursor-default disabled:opacity-50 motion-safe:transition-colors";
+const primary = "min-h-12 w-fit rounded-md bg-primary px-5 py-2 text-base font-semibold text-primary-foreground enabled:hover:bg-primary-hover disabled:cursor-default disabled:opacity-50 motion-safe:transition-colors";
 const linkButton = "inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-4 hover:text-primary-hover";
 const googleButtonFont = localFont({ src: "./roboto-medium.woff2", weight: "500", display: "swap" });
-const sectionTitle = "text-lg font-semibold tracking-tight sm:text-xl";
-const sectionCopy = "mt-2 max-w-prose text-sm leading-6 text-muted-foreground";
+const sectionTitle = "text-xl font-semibold tracking-tight sm:text-2xl";
+const sectionCopy = "mt-3 text-base leading-7 text-muted-foreground";
+const columns = "grid gap-y-6 pt-6 sm:pt-7 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]";
+const leftColumn = "min-w-0 lg:pe-8 xl:pe-9";
+const rightColumn = "min-w-0 border-t pt-6 lg:border-s lg:border-t-0 lg:ps-8 lg:pt-0 xl:ps-9";
 
 export function AccountPage({ notice }: { notice?: string }) {
   const account = useAccountProgress();
@@ -42,6 +46,7 @@ export function AccountPage({ notice }: { notice?: string }) {
   const departingOwner = profile?.id ?? account.expiredOwner;
   const hasLocalHistory = anonymous.answers.size > 0;
   const synced = account.status === "synced";
+  const SyncIcon = synced ? CircleCheck : CircleAlert;
 
   useEffect(() => {
     if (notice) {
@@ -123,7 +128,7 @@ export function AccountPage({ notice }: { notice?: string }) {
   }
 
   const exitControls = departingOwner && (
-    <section className="mt-2" aria-label="Saída da conta">
+    <section className="mt-3" aria-label="Saída da conta">
       {confirmExit === departingOwner ? (
         <>
           <p role="alert" className="text-sm">As respostas pendentes serão perdidas se você sair agora.</p>
@@ -133,21 +138,22 @@ export function AccountPage({ notice }: { notice?: string }) {
           </div>
         </>
       ) : (
-        <button type="button" className="min-h-11 rounded-md border border-border px-4 text-sm font-medium enabled:hover:bg-accent disabled:opacity-50" disabled={busy} onClick={() => void exit(false)}>
-          {profile ? "Sair da conta" : "Trocar de conta"}
+        <button type="button" className={linkButton + " gap-4 disabled:opacity-50"} disabled={busy} onClick={() => void exit(false)}>
+          <LogOut className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <span>{profile ? "Sair da conta" : "Trocar de conta"}</span>
         </button>
       )}
     </section>
   );
 
   return (
-    <div data-study-page="" className="sm:-mt-6">
-      <header className="border-b pb-4 sm:pb-5">
-        <h1 className="text-[2rem] leading-tight font-semibold tracking-tight sm:text-[2.375rem]">
+    <div data-study-page="" className="lg:pt-3">
+      <header className="border-b pb-5 sm:pb-7">
+        <h1 className="text-4xl leading-tight font-semibold tracking-tight sm:text-5xl">
           {profile ? "Sua conta" : account.status === "disabled" || account.status === "checking" ? "Conta" : "Entrar"}
         </h1>
-        {!profile && account.status !== "disabled" && account.status !== "checking" && (
-          <p className="mt-1 text-sm leading-6 text-muted-foreground sm:text-base">Acesse seu progresso em outros dispositivos.</p>
+        {profile && (
+          <p className="mt-2 wrap-anywhere text-base leading-7 text-muted-foreground sm:mt-3 sm:text-lg">{profile.email}</p>
         )}
       </header>
       <div>
@@ -160,86 +166,99 @@ export function AccountPage({ notice }: { notice?: string }) {
           : account.status === "disabled" ? <p className="mt-5 text-sm">Contas indisponíveis neste ambiente.</p>
           : profile ? (
             <>
-              <div className="grid gap-4 border-b py-5 sm:grid-cols-[minmax(0,1fr)_minmax(0,auto)] sm:items-start sm:py-6">
-                <div className="min-w-0">
-                  <p className="text-sm text-muted-foreground">Conta Google</p>
-                  <p className="mt-1 wrap-anywhere text-lg font-semibold tracking-tight sm:text-xl">{profile.email}</p>
-                </div>
-                <div className="max-w-xs text-sm">
-                  <p className={"flex items-baseline gap-2 font-medium " + (synced ? "text-success" : "text-muted-foreground")} role="status">
-                    <span className="size-2 shrink-0 self-start rounded-full bg-current translate-y-1.5" aria-hidden="true" />
-                    {synced ? "Progresso sincronizado." : account.status === "pending"
-                      ? "Sincronizando respostas…" : "Sincronização indisponível. Você pode continuar estudando."}
-                  </p>
-                  {account.rejected && <p className="mt-2 text-muted-foreground">Uma resposta salva neste navegador não pôde ser sincronizada.</p>}
-                  {account.status === "unavailable" && <button type="button" className={linkButton}
-                    onClick={() => void refreshAccountProgress()}>Tentar sincronizar novamente</button>}
-                </div>
-              </div>
               {message && <p className="mt-4 text-sm" role="status">{message}</p>}
-              <div className={"grid gap-6 pt-6 lg:pt-7 " + (hasLocalHistory ? "lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] lg:gap-11" : "")}>
-                {hasLocalHistory && <section aria-labelledby="import-title">
+              <div className={columns}>
+                <div className={leftColumn}>
+                  <div className="border-b pb-5 text-base text-muted-foreground sm:pb-6">
+                    <p className="flex items-start gap-4 leading-6" role="status">
+                      <SyncIcon className={"mt-0.5 size-5 shrink-0" + (synced ? " text-primary" : "")} aria-hidden="true" />
+                      {synced ? "Progresso sincronizado." : account.status === "pending"
+                        ? "Sincronizando respostas…" : "Sincronização indisponível. Você pode continuar estudando."}
+                    </p>
+                    {account.rejected && <p className="mt-2 text-sm">Uma resposta salva neste navegador não pôde ser sincronizada.</p>}
+                    {account.status === "unavailable" && <button type="button" className={linkButton}
+                      onClick={() => void refreshAccountProgress()}>Tentar sincronizar novamente</button>}
+                  </div>
+                  <section className="pt-5 sm:pt-6" aria-labelledby="manage-title">
+                    <h2 id="manage-title" className={sectionTitle}>Gerenciamento da conta</h2>
+                    {exitControls}
+                    <details className="group mt-3 border-t pt-2" open={profile.deletionVerified || undefined}>
+                      <summary className="flex min-h-11 cursor-pointer list-none items-start gap-4 py-3 [&::-webkit-details-marker]:hidden"
+                        aria-labelledby="delete-title" aria-describedby="delete-description">
+                        <Trash2 className="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden="true" />
+                        <span className="min-w-0 flex-1">
+                          <span id="delete-title" className="block font-medium">Excluir conta</span>
+                          <span id="delete-description" className="mt-1 block text-sm leading-6 text-muted-foreground">A exclusão é permanente e remove o histórico sincronizado e as respostas pendentes desta conta.</span>
+                        </span>
+                        <ChevronDown className="mt-1 size-4 shrink-0 text-muted-foreground group-open:rotate-180" aria-hidden="true" />
+                      </summary>
+                      <div className="ps-9">
+                        {profile.deletionVerified ? (
+                          <form className="grid gap-4" onSubmit={(event) => {
+                            event.preventDefault();
+                            void submit("delete", new FormData(event.currentTarget).get("confirm") === "on");
+                          }}>
+                            <label className="flex min-h-11 items-center gap-2 text-sm">
+                              <input name="confirm" type="checkbox" required />
+                              Confirmo a exclusão da minha conta.
+                            </label>
+                            <button className="min-h-11 w-fit rounded-md border border-destructive px-4 py-2 text-sm font-semibold text-destructive enabled:hover:bg-accent disabled:opacity-50"
+                              disabled={busy}>Excluir minha conta</button>
+                          </form>
+                        ) : (
+                          <button type="button" className={linkButton} disabled={busy} onClick={() => void submit("verify_delete")}>
+                            Confirmar identidade com Google
+                          </button>
+                        )}
+                      </div>
+                    </details>
+                  </section>
+                </div>
+                <section className={rightColumn} aria-labelledby="import-title">
                   <h2 id="import-title" className={sectionTitle}>Importar histórico deste navegador</h2>
-                  <p className="mt-2 text-sm font-medium">
-                    {anonymous.answers.size} {anonymous.answers.size === 1 ? "resposta feita" : "respostas feitas"} sem conta
-                  </p>
-                  <p className={sectionCopy}>Respostas importadas aparecem no histórico. Os indicadores da conta usam correções sincronizadas pelo servidor.</p>
-                  <form className="mt-4 grid justify-items-start gap-2" onSubmit={(event) => void importHistory(event)}>
-                    <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-                      <input className="size-4 shrink-0 accent-primary" type="checkbox" required checked={importConfirmed}
-                        onChange={(event) => setImportGeneration(event.target.checked ? account.generation : null)} />
-                      Quero associar esse histórico à minha conta.
-                    </label>
-                    <button className={primary} disabled={busy || !importConfirmed}>Importar histórico</button>
-                  </form>
-                </section>}
-                <section className={hasLocalHistory ? "border-t border-border pt-5 lg:border-s lg:border-t-0 lg:ps-11 lg:pt-0" : "max-w-lg"}
-                  aria-labelledby="manage-title">
-                  <h2 id="manage-title" className={sectionTitle}>Gerenciar conta</h2>
-                  {exitControls}
-                  <details className="mt-4 border-t border-border" open={profile.deletionVerified || undefined}>
-                    <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium text-destructive">Excluir conta</summary>
-                    <p className="mb-4 text-sm leading-6 text-muted-foreground">A exclusão é permanente e remove o histórico sincronizado e as respostas pendentes desta conta.</p>
-                    {profile.deletionVerified ? (
-                      <form className="grid gap-4" onSubmit={(event) => {
-                        event.preventDefault();
-                        void submit("delete", new FormData(event.currentTarget).get("confirm") === "on");
-                      }}>
-                        <label className="flex min-h-11 items-center gap-2 text-sm">
-                          <input name="confirm" type="checkbox" required />
-                          Confirmo a exclusão da minha conta.
+                  {hasLocalHistory ? (
+                    <>
+                      <p className={sectionCopy}>Respostas importadas aparecem no histórico. Os indicadores da conta usam correções sincronizadas pelo servidor.</p>
+                      <p className="mt-5 flex items-center gap-4 rounded-lg bg-surface px-4 py-4 font-semibold tabular-nums">
+                        <span className="border-e pe-4 text-primary" aria-hidden="true"><Layers className="size-6" /></span>
+                        {anonymous.answers.size} {anonymous.answers.size === 1 ? "resposta disponível" : "respostas disponíveis"}
+                      </p>
+                      <form className="mt-3 grid justify-items-start gap-3" onSubmit={(event) => void importHistory(event)}>
+                        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm sm:text-base">
+                          <input className="size-4 shrink-0 accent-primary" type="checkbox" required checked={importConfirmed}
+                            onChange={(event) => setImportGeneration(event.target.checked ? account.generation : null)} />
+                          Quero associar esse histórico à minha conta.
                         </label>
-                        <button className="min-h-11 w-fit rounded-md border border-destructive px-4 py-2 text-sm font-semibold text-destructive enabled:hover:bg-accent disabled:opacity-50"
-                          disabled={busy}>Excluir minha conta</button>
+                        <button className={primary} disabled={busy || !importConfirmed}>Importar histórico</button>
                       </form>
-                    ) : (
-                      <button type="button" className={linkButton} disabled={busy} onClick={() => void submit("verify_delete")}>
-                        Confirmar identidade com Google
-                      </button>
-                    )}
-                  </details>
+                      <p className="mt-4 text-sm leading-6 text-muted-foreground">O histórico importado fica disponível nos dispositivos em que você acessar esta conta.</p>
+                    </>
+                  ) : (
+                    <p className={sectionCopy}>Ainda não há respostas feitas sem conta neste navegador para importar.</p>
+                  )}
                 </section>
               </div>
             </>
           ) : (
-            <div className="grid gap-6 pt-5 sm:pt-6 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] lg:gap-11">
-              <section aria-label="Acesso com Google">
-                <ul className="space-y-2 text-sm leading-6 text-muted-foreground" role="list">
-                  <li><span className="font-medium text-foreground">Sincronização</span> entre celular e computador</li>
-                  <li><span className="font-medium text-foreground">Histórico</span> dos desafios resolvidos</li>
-                  <li><span className="font-medium text-foreground">Desempenho</span> acompanhado ao longo do tempo</li>
-                </ul>
+            <div className={columns}>
+              <section className={leftColumn} aria-labelledby="sign-in-title">
+                <h2 id="sign-in-title" className={sectionTitle}>Acesso com Google</h2>
                 <button type="button" disabled={busy} onClick={() => void submit("google")}
-                  className={googleButtonFont.className + " mt-5 inline-flex min-h-11 items-center justify-center gap-[10px] rounded-md border border-[#747775] bg-white px-3 text-sm font-medium text-[#1f1f1f] enabled:hover:bg-[#f2f2f2] disabled:opacity-60 dark:border-[#8e918f] dark:bg-[#131314] dark:text-[#e3e3e3] dark:enabled:hover:bg-[#252526]"}>
+                  className={googleButtonFont.className + " mt-4 inline-flex min-h-11 items-center justify-center gap-[10px] rounded-md border border-[#747775] bg-white px-3 text-sm font-medium text-[#1f1f1f] enabled:hover:bg-[#f2f2f2] disabled:opacity-60 dark:border-[#8e918f] dark:bg-[#131314] dark:text-[#e3e3e3] dark:enabled:hover:bg-[#252526]"}>
                   <Image src="/google-g.png" width={18} height={18} alt="" unoptimized />
                   Continuar com Google
                 </button>
                 {exitControls}
-              </section>
-              <section className="border-t border-border pt-5 lg:border-s lg:border-t-0 lg:ps-11 lg:pt-0" aria-labelledby="guest-title">
-                <h2 id="guest-title" className={sectionTitle}>Estude sem cadastro</h2>
-                <p className={sectionCopy}>Resolva o desafio diário e acompanhe seu progresso neste navegador.</p>
+                <p className={sectionCopy}>Você também pode resolver o desafio e acompanhar seu progresso neste navegador.</p>
                 <Link href="/" prefetch={false} className={linkButton + " mt-1"}>Continuar sem conta</Link>
+              </section>
+              <section className={rightColumn} aria-labelledby="benefits-title">
+                <h2 id="benefits-title" className={sectionTitle}>Benefícios da conta</h2>
+                <ul className={sectionCopy + " space-y-2"} role="list">
+                  <li><span className="font-medium text-foreground">Sincronização</span> entre celular e computador</li>
+                  <li><span className="font-medium text-foreground">Histórico</span> dos desafios resolvidos</li>
+                  <li><span className="font-medium text-foreground">Desempenho</span> acompanhado ao longo do tempo</li>
+                </ul>
               </section>
             </div>
           )}
