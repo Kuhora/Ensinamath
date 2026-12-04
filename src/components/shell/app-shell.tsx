@@ -22,8 +22,8 @@ function Brand() {
   return (
     <Link href="/" prefetch={false} aria-label="RoadMath, página inicial"
       className="flex min-h-11 shrink-0 items-center gap-2 rounded-md text-foreground md:justify-self-start">
-      <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-md border-[1.5px] border-current">
-        <Pi size={16} strokeWidth={2.25} />
+      <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground">
+        <Pi size={18} strokeWidth={2.25} />
       </span>
       <span className="font-display text-lg leading-none font-bold tracking-[-0.01em]">
         RoadMath
@@ -56,7 +56,7 @@ function Navigation() {
               title={label}
               className={rowClass + " text-muted-foreground hover:text-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground max-md:hover:bg-surface max-md:aria-[current=page]:bg-accent max-md:aria-[current=page]:text-accent-foreground md:relative md:aria-[current=page]:after:absolute md:aria-[current=page]:after:inset-x-2.5 md:aria-[current=page]:after:-bottom-[calc(0.625rem+1px)] md:aria-[current=page]:after:h-0.5 md:aria-[current=page]:after:bg-primary"}
             >
-              <Icon size={18} className="shrink-0 md:hidden" aria-hidden="true" />
+              <Icon size={16} className="shrink-0" aria-hidden="true" />
               <NavigationLabel label={label} />
             </Link>
           </li>

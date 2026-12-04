@@ -16,7 +16,7 @@ export function QuestionAlternatives({
       <legend className="mb-2 text-sm font-semibold text-muted-foreground">
         Alternativas
       </legend>
-      <ol role="list" className="border-t border-border">
+      <ol role="list" className="space-y-2">
         {alternatives.map((alternative, index) => (
           <QuestionAlternativeOption
             key={alternative.id}

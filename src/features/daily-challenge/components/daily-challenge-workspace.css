@@ -11,7 +11,7 @@ main:has([data-daily-workspace]) {
 
 @media (min-width: 40rem) {
   [data-daily-workspace] {
-    margin-top: 2rem;
+    margin-top: 1.5rem;
   }
 }
 
@@ -166,7 +166,7 @@ main:has([data-daily-workspace]) {
     max-width: 72rem;
     grid-template-columns: minmax(0, 1fr) clamp(15.5rem, 27cqw, 19rem);
     grid-template-rows: auto 1fr;
-    gap: 0 2.25rem;
+    gap: 0 1.5rem;
   }
 
   .challenge-question {
@@ -186,7 +186,7 @@ main:has([data-daily-workspace]) {
     align-self: start;
     border: 1px solid var(--border);
     border-radius: var(--radius);
-    padding: 1.25rem;
+    padding: 1rem;
     background: var(--panel);
   }
 
@@ -198,28 +198,26 @@ main:has([data-daily-workspace]) {
   .challenge-scratchpad-button {
     align-self: stretch;
     justify-content: flex-start;
-    padding: 0.75rem 1rem;
+    padding: 0.5rem 0.75rem;
   }
 
   .challenge-layout:not([data-scratchpad-open]) .challenge-timer {
-    grid-template-columns: minmax(0, 1fr);
-    justify-items: center;
-    gap: 0.75rem;
-    border-color: transparent;
-    padding: 0 0 0.25rem;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.5rem 0.75rem;
+    padding: 0.625rem 0.75rem;
+    background: var(--surface);
   }
 
-  .challenge-layout:not([data-scratchpad-open]) .challenge-timer-heading {
-    order: -1;
-    justify-self: start;
+  .challenge-layout:not([data-scratchpad-open]) .challenge-timer-actions {
+    grid-column: 1 / -1;
   }
 
   .challenge-layout:not([data-scratchpad-open]) .challenge-timer-dial {
-    width: 5.5rem;
+    width: 3.25rem;
   }
 
   .challenge-layout:not([data-scratchpad-open]) .challenge-timer-value {
-    font-size: 1.5rem;
+    font-size: 1rem;
   }
 
   .challenge-timer-button-label {

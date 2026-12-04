@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, CircleAlert, CircleCheck, Layers, LogOut, Trash2 } from "lucide-react";
+import { BookOpen, ChartNoAxesColumnIncreasing, ChevronDown, CircleAlert, CircleCheck, Cloud, Download, Layers, LogOut, Trash2, UserRound } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import localFont from "next/font/local";
@@ -28,11 +28,16 @@ const messages: Record<string, string> = {
 const primary = "min-h-12 w-fit rounded-md bg-primary px-5 py-2 text-base font-semibold text-primary-foreground enabled:hover:bg-primary-hover disabled:cursor-default disabled:opacity-50 motion-safe:transition-colors";
 const linkButton = "inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-4 hover:text-primary-hover";
 const googleButtonFont = localFont({ src: "./roboto-medium.woff2", weight: "500", display: "swap" });
-const sectionTitle = "font-display text-xl font-bold tracking-tight sm:text-2xl";
-const sectionCopy = "mt-3 text-base leading-7 text-muted-foreground";
-const columns = "grid gap-y-6 pt-6 sm:pt-7 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]";
+const sectionTitle = "font-display text-xl font-bold tracking-tight";
+const sectionCopy = "mt-2 text-sm leading-6 text-muted-foreground";
+const columns = "grid gap-y-5 pt-5 sm:pt-6 lg:grid-cols-2";
 const leftColumn = "min-w-0 lg:pe-8 xl:pe-9";
 const rightColumn = "min-w-0 border-t pt-6 lg:border-s lg:border-t-0 lg:ps-8 lg:pt-0 xl:ps-9";
+const benefits = [
+  { Icon: Cloud, title: "Sincronizar progresso", description: "Acesse suas respostas no celular e no computador." },
+  { Icon: ChartNoAxesColumnIncreasing, title: "Acompanhar desempenho", description: "Veja seus acertos, sequências e assuntos para revisar." },
+  { Icon: BookOpen, title: "Manter o histórico", description: "Consulte os desafios que você já resolveu." },
+];
 
 export function AccountPage({ notice }: { notice?: string }) {
   const account = useAccountProgress();
@@ -138,8 +143,8 @@ export function AccountPage({ notice }: { notice?: string }) {
           </div>
         </>
       ) : (
-        <button type="button" className={linkButton + " gap-4 disabled:opacity-50"} disabled={busy} onClick={() => void exit(false)}>
-          <LogOut className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <button type="button" className="flex min-h-11 w-full items-center gap-3 rounded-md border bg-surface/60 px-3 text-start text-sm font-medium enabled:hover:border-input enabled:hover:bg-surface disabled:opacity-50" disabled={busy} onClick={() => void exit(false)}>
+          <LogOut className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span>{profile ? "Sair da conta" : "Trocar de conta"}</span>
         </button>
       )}
@@ -147,14 +152,12 @@ export function AccountPage({ notice }: { notice?: string }) {
   );
 
   return (
-    <div data-study-page="" className="lg:pt-3">
-      <header className="border-b pb-5 sm:pb-7">
-        <h1 className="font-display text-4xl leading-tight font-bold tracking-tight sm:text-5xl">
+    <div data-study-page="">
+      <header className="border-b pb-4 sm:pb-5">
+        <h1 className="flex items-center gap-2.5 font-display text-3xl leading-tight font-bold tracking-tight sm:text-4xl">
+          <UserRound className="size-6 shrink-0 text-primary" aria-hidden="true" />
           {profile ? "Sua conta" : account.status === "disabled" || account.status === "checking" ? "Conta" : "Entrar"}
         </h1>
-        {profile && (
-          <p className="mt-2 wrap-anywhere text-base leading-7 text-muted-foreground sm:mt-3 sm:text-lg">{profile.email}</p>
-        )}
       </header>
       <div>
         {message && !account.profile && <p className="mt-5 text-sm" role="status">{message}</p>}
@@ -169,9 +172,18 @@ export function AccountPage({ notice }: { notice?: string }) {
               {message && <p className="mt-4 text-sm" role="status">{message}</p>}
               <div className={columns}>
                 <div className={leftColumn}>
-                  <div className="border-b pb-5 text-base text-muted-foreground sm:pb-6">
-                    <p className="flex items-start gap-4 leading-6" role="status">
-                      <SyncIcon className={"mt-0.5 size-5 shrink-0" + (synced ? " text-primary" : "")} aria-hidden="true" />
+                  <div className="flex items-center gap-3 border-b pb-4">
+                    <span className="grid size-11 shrink-0 place-items-center rounded-full bg-primary text-lg font-bold text-primary-foreground" aria-hidden="true">
+                      {Array.from(profile.email.trim())[0]?.toLocaleUpperCase("pt-BR") || <UserRound className="size-5" />}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-xs text-muted-foreground">Conta Google</p>
+                      <p className="font-semibold wrap-anywhere">{profile.email}</p>
+                    </div>
+                  </div>
+                  <div className="border-b py-4 text-sm text-muted-foreground">
+                    <p className="flex items-start gap-3 leading-6" role="status">
+                      <SyncIcon className={"mt-0.5 size-5 shrink-0" + (synced ? " text-success" : "")} aria-hidden="true" />
                       {synced ? "Progresso sincronizado." : account.status === "pending"
                         ? "Sincronizando respostas…" : "Sincronização indisponível. Você pode continuar estudando."}
                     </p>
@@ -179,20 +191,20 @@ export function AccountPage({ notice }: { notice?: string }) {
                     {account.status === "unavailable" && <button type="button" className={linkButton}
                       onClick={() => void refreshAccountProgress()}>Tentar sincronizar novamente</button>}
                   </div>
-                  <section className="pt-5 sm:pt-6" aria-labelledby="manage-title">
+                  <section className="pt-4" aria-labelledby="manage-title">
                     <h2 id="manage-title" className={sectionTitle}>Gerenciamento da conta</h2>
                     {exitControls}
-                    <details className="group mt-3 border-t pt-2" open={profile.deletionVerified || undefined}>
-                      <summary className="flex min-h-11 cursor-pointer list-none items-start gap-4 py-3 [&::-webkit-details-marker]:hidden"
+                    <details className="group mt-2 rounded-md border border-destructive/35" open={profile.deletionVerified || undefined}>
+                      <summary className="flex min-h-11 cursor-pointer list-none items-start gap-3 rounded-md px-3 py-2.5 hover:bg-destructive/5 [&::-webkit-details-marker]:hidden"
                         aria-labelledby="delete-title" aria-describedby="delete-description">
-                        <Trash2 className="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden="true" />
+                        <Trash2 className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />
                         <span className="min-w-0 flex-1">
-                          <span id="delete-title" className="block font-medium">Excluir conta</span>
+                          <span id="delete-title" className="block text-sm font-medium text-destructive">Excluir conta</span>
                           <span id="delete-description" className="mt-1 block text-sm leading-6 text-muted-foreground">A exclusão é permanente e remove o histórico sincronizado e as respostas pendentes desta conta.</span>
                         </span>
                         <ChevronDown className="mt-1 size-4 shrink-0 text-muted-foreground group-open:rotate-180" aria-hidden="true" />
                       </summary>
-                      <div className="ps-9">
+                      <div className="px-3 pb-3 ps-10">
                         {profile.deletionVerified ? (
                           <form className="grid gap-4" onSubmit={(event) => {
                             event.preventDefault();
@@ -215,12 +227,15 @@ export function AccountPage({ notice }: { notice?: string }) {
                   </section>
                 </div>
                 <section className={rightColumn} aria-labelledby="import-title">
-                  <h2 id="import-title" className={sectionTitle}>Importar histórico deste navegador</h2>
+                  <h2 id="import-title" className={sectionTitle + " flex items-start gap-2.5"}>
+                    <Download className="mt-1 size-5 shrink-0 text-primary" aria-hidden="true" />
+                    Importar histórico deste navegador
+                  </h2>
                   {hasLocalHistory ? (
                     <>
                       <p className={sectionCopy}>O servidor corrige as respostas importadas pelo gabarito oficial. Elas entram nas estatísticas da conta. Os tempos do navegador ficam fora das médias.</p>
-                      <p className="mt-5 flex items-center gap-4 rounded-lg bg-surface px-4 py-4 font-semibold tabular-nums">
-                        <span className="border-e pe-4 text-primary" aria-hidden="true"><Layers className="size-6" /></span>
+                      <p className="mt-4 flex items-center gap-3 rounded-md border bg-surface px-3 py-3 text-sm font-semibold tabular-nums">
+                        <Layers className="size-5 shrink-0 text-primary" aria-hidden="true" />
                         {anonymous.answers.size} {anonymous.answers.size === 1 ? "resposta disponível" : "respostas disponíveis"}
                       </p>
                       <form className="mt-3 grid justify-items-start gap-3" onSubmit={(event) => void importHistory(event)}>
@@ -244,7 +259,7 @@ export function AccountPage({ notice }: { notice?: string }) {
               <section className={leftColumn} aria-labelledby="sign-in-title">
                 <h2 id="sign-in-title" className={sectionTitle}>Acesso com Google</h2>
                 <button type="button" disabled={busy} onClick={() => void submit("google")}
-                  className={googleButtonFont.className + " mt-4 inline-flex min-h-11 items-center justify-center gap-[10px] rounded-md border border-[#747775] bg-white px-3 text-sm font-medium text-[#1f1f1f] enabled:hover:bg-[#f2f2f2] disabled:opacity-60 dark:border-[#8e918f] dark:bg-[#131314] dark:text-[#e3e3e3] dark:enabled:hover:bg-[#252526]"}>
+                  className={googleButtonFont.className + " mt-4 inline-flex min-h-11 w-full max-w-xs items-center justify-center gap-[10px] rounded-md border border-[#747775] bg-white px-3 text-sm font-medium text-[#1f1f1f] enabled:hover:bg-[#f2f2f2] disabled:opacity-60 dark:border-[#8e918f] dark:bg-[#131314] dark:text-[#e3e3e3] dark:enabled:hover:bg-[#252526]"}>
                   <Image src="/google-g.png" width={18} height={18} alt="" unoptimized />
                   Continuar com Google
                 </button>
@@ -254,10 +269,16 @@ export function AccountPage({ notice }: { notice?: string }) {
               </section>
               <section className={rightColumn} aria-labelledby="benefits-title">
                 <h2 id="benefits-title" className={sectionTitle}>Benefícios da conta</h2>
-                <ul className={sectionCopy + " space-y-2"} role="list">
-                  <li><span className="font-medium text-foreground">Sincronização</span> entre celular e computador</li>
-                  <li><span className="font-medium text-foreground">Histórico</span> dos desafios resolvidos</li>
-                  <li><span className="font-medium text-foreground">Desempenho</span> acompanhado ao longo do tempo</li>
+                <ul className="mt-3 divide-y" role="list">
+                  {benefits.map(({ Icon, title, description }) => (
+                    <li key={title} className="flex items-start gap-3 py-2.5 first:pt-0">
+                      <Icon className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
+                      <div>
+                        <p className="text-sm font-semibold">{title}</p>
+                        <p className="mt-0.5 text-sm leading-5 text-muted-foreground">{description}</p>
+                      </div>
+                    </li>
+                  ))}
                 </ul>
               </section>
             </div>

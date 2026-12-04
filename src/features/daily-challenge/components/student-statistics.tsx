@@ -1,8 +1,8 @@
 "use client";
 
+import { BookOpen, ChartNoAxesColumnIncreasing } from "lucide-react";
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { SectionBand } from "@/components/shell/section-band";
 import { difficultyOptions } from "../difficulty";
 import { reviewCriteria, summarizeProgress } from "../student-progress";
 import { useDailyWorkRetention } from "./daily-scratchpad-provider";
@@ -10,10 +10,12 @@ import { useStudentProgress } from "./use-student-progress";
 
 const percentage = new Intl.NumberFormat("pt-BR", { style: "percent", maximumFractionDigits: 1 });
 const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "medium", timeZone: "UTC" });
-// Painéis por grupo de informação; no celular ocupam a largura toda.
-const panel = "-mx-5 border-y bg-panel px-5 py-5 sm:mx-0 sm:rounded-lg sm:border sm:px-8 sm:py-6";
+const panel = "min-w-0 rounded-[0.625rem] border border-rule/75 bg-panel p-3.5 sm:px-4";
+const card = "flex min-w-0 flex-col gap-1 rounded-[0.625rem] border px-3 py-2.5";
+const metricValue = "order-first font-display text-3xl leading-none font-semibold tracking-tight wrap-anywhere sm:text-[2rem]";
 const metricLabel = "text-sm font-semibold text-muted-foreground";
-const bar = "h-1 w-full appearance-none overflow-hidden bg-border [&::-moz-progress-bar]:bg-primary [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:bg-primary";
+const bar = "h-2.5 w-full appearance-none overflow-hidden rounded-full bg-border [&::-moz-progress-bar]:rounded-full [&::-moz-progress-bar]:bg-current [&::-webkit-progress-bar]:bg-border [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-current";
+const difficultyColor = { easy: "text-success", medium: "text-primary", hard: "text-destructive" };
 const durationPlaceholder = <><span aria-hidden="true">—</span><span className="sr-only">Sem medições</span></>;
 
 function formatDuration(ms: number) {
@@ -29,7 +31,7 @@ function formatDuration(ms: number) {
 function StatsSection({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section aria-labelledby={id}>
-      <h2 id={id} className="mb-2 font-display text-xl font-bold">{title}</h2>
+      <h2 id={id} className="mb-2 font-display text-lg leading-snug font-semibold">{title}</h2>
       {children}
     </section>
   );
@@ -65,10 +67,13 @@ export function StudentStatistics({ date }: { date: string }) {
   const { accuracy, correct, total, time } = summary;
   const imports = [...answers.values()].filter(({ origin }) => origin === "imported").length;
   const metrics = [
-    { label: "Sequência atual", value: summary.streak.current, unit: summary.streak.current === 1 ? "dia" : "dias" },
-    { label: "Recorde", value: summary.streak.best, unit: summary.streak.best === 1 ? "dia" : "dias" },
-    { label: "Desafios concluídos", value: summary.completed },
-    { label: "Desafios perfeitos", value: summary.perfectChallenges },
+    { label: "Questões resolvidas", value: total },
+    { label: "Desafios concluídos", value: summary.completed, detail: `Desafios perfeitos: ${summary.perfectChallenges}` },
+    {
+      label: "Sequência atual",
+      value: `${summary.streak.current} ${summary.streak.current === 1 ? "dia" : "dias"}`,
+      detail: `Recorde: ${summary.streak.best} ${summary.streak.best === 1 ? "dia" : "dias"}`,
+    },
   ];
   const review = summary.bySubject.filter((subject) => subject.review);
   const hasReviewSample = summary.bySubject.some(({ total }) => total >= reviewCriteria.minimumAnswers);
@@ -76,11 +81,17 @@ export function StudentStatistics({ date }: { date: string }) {
   const scrollableHistory = summary.byDate.length > 8;
 
   return (
-    <div data-study-page="" className="tabular-nums [--band-max:72rem]">
-      <SectionBand title="Estatísticas">
-        <time dateTime={date}>{dateFormat.format(new Date(date))}</time>
-      </SectionBand>
-      <div className="mx-auto mt-6 max-w-[72rem] sm:mt-8">
+    <div data-study-page="" className="mx-auto max-w-[72rem] pt-3 tabular-nums sm:pt-4">
+      <header data-section-band="" className="mb-4">
+        <h1 className="flex items-center gap-2.5 font-display text-[1.375rem] leading-tight font-bold tracking-tight">
+          <ChartNoAxesColumnIncreasing className="size-6 shrink-0 text-primary" aria-hidden="true" />
+          Estatísticas
+        </h1>
+        <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
+          <p>Acompanhe seu progresso e identifique os assuntos que precisa revisar.</p>
+          <time dateTime={date} className="text-xs text-muted-foreground">{dateFormat.format(new Date(date))}</time>
+        </div>
+      </header>
       {account.profile && account.status !== "synced" && <p className="mb-3 text-sm text-muted-foreground" role="status">
         {account.status === "pending" ? "Sincronizando respostas…" : "Sincronização indisponível. O histórico pode estar incompleto."}
       </p>}
@@ -91,33 +102,27 @@ export function StudentStatistics({ date }: { date: string }) {
 
       {!ready ? <p role="status" className="text-sm text-muted-foreground">Carregando estatísticas…</p> : (
         <>
-          <div className={panel}>
-          <section aria-labelledby="accuracy-stats" className="border-b pb-6 sm:pb-7">
-            <div className="min-w-0">
-              <h2 id="accuracy-stats" className={metricLabel}>Precisão geral</h2>
-              <p className="mt-2 font-display text-[4rem] leading-none font-bold sm:text-[5.5rem]">
-                {accuracy === null ? <><span aria-hidden="true" className="text-border">—</span><span className="sr-only">Sem respostas</span></> : (
-                  <>{percentage.format(accuracy).slice(0, -1)}<span className="text-[0.64em]">%</span></>
-                )}
-              </p>
-              <p className="mt-3 text-sm text-muted-foreground sm:text-base">
-                {correct} {correct === 1 ? "acerto" : "acertos"} em {total} {total === 1 ? "questão" : "questões"}
-              </p>
-            </div>
-          </section>
-
-          <dl className="grid grid-cols-2 pt-2 sm:grid-cols-4 sm:pt-5">
-            {metrics.map(({ label, value, unit }) => (
-              <div key={label}
-                className="relative min-w-0 py-3 even:ps-4 nth-[n+3]:border-t sm:ps-4 sm:pe-3 sm:py-0 sm:nth-[n+3]:border-t-0 sm:not-first:before:absolute sm:not-first:before:inset-y-2.5 sm:not-first:before:start-0 sm:not-first:before:border-s sm:not-first:before:border-border">
-                <dt className="text-xs leading-snug text-muted-foreground sm:text-sm">{label}</dt>
-                <dd className="mt-1.5 font-display text-[1.75rem] leading-none font-bold wrap-anywhere">
-                  {value}{unit && <> <span className="ms-1 font-sans text-sm font-medium text-muted-foreground">{unit}</span></>}
+          <section aria-label="Indicadores gerais">
+            <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              <div className={card + " border-primary/60 bg-accent"}>
+                <dt className="text-[0.8125rem] leading-snug text-accent-foreground">Taxa de acertos</dt>
+                <dd className={metricValue}>
+                  {accuracy === null ? <><span aria-hidden="true">—</span><span className="sr-only">Sem respostas</span></>
+                    : percentage.format(accuracy)}
+                </dd>
+                <dd className="text-[0.6875rem] leading-tight text-muted-foreground">
+                  {correct} {correct === 1 ? "acerto" : "acertos"} em {total} {total === 1 ? "questão" : "questões"}
                 </dd>
               </div>
-            ))}
-          </dl>
-          </div>
+              {metrics.map(({ label, value, detail }) => (
+                <div key={label} className={card + " border-rule/75 bg-panel"}>
+                  <dt className="text-[0.8125rem] leading-snug">{label}</dt>
+                  <dd className={metricValue}>{value}</dd>
+                  {detail && <dd className="text-[0.6875rem] leading-tight text-muted-foreground">{detail}</dd>}
+                </div>
+              ))}
+            </dl>
+          </section>
 
           {total === 0 ? (
             <section aria-labelledby="empty-stats-title" className={panel + " mt-4 sm:mt-5"}>
@@ -131,50 +136,71 @@ export function StudentStatistics({ date }: { date: string }) {
               </Link>
             </section>
           ) : (
-            <>
-              <div className={panel + " mt-4 grid gap-y-5 sm:mt-5 lg:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)] lg:gap-x-11"}>
-                <div className="min-w-0">
+            <div className="mt-4 grid gap-4 sm:mt-5 sm:grid-cols-2">
+                <div className={panel}>
                   <StatsSection id="difficulty-stats" title="Desempenho por dificuldade">
-                    <ul className="space-y-2.5 pt-2" role="list">
+                    <ul className="space-y-2 pt-2" role="list">
                       {difficultyOptions.map(({ value, label }) => {
                         const { total, correct } = summary.byDifficulty[value];
                         return (
-                          <li key={value} className="grid grid-cols-[minmax(0,1fr)_7ch] items-start gap-x-4 text-sm">
-                            <p className="font-medium">
+                          <li key={value} className="grid grid-cols-[3.5rem_minmax(0,1fr)_5ch] items-center gap-x-2.5 text-sm sm:gap-x-3">
+                            <p className="leading-4 font-medium">
                               {label}
-                              {total > 0 && <span className="ms-2 text-xs font-normal text-muted-foreground">{correct} de {total}</span>}
+                              {total > 0 && <span className="block text-[0.6875rem] leading-3.5 font-normal text-muted-foreground">{correct} de {total}</span>}
                             </p>
-                            <p className="row-span-2 justify-self-end text-right font-semibold whitespace-nowrap">
-                              {total ? percentage.format(correct / total) : <span className="text-xs font-normal text-muted-foreground">Sem respostas</span>}
-                            </p>
-                            {total > 0 && (
-                              <progress aria-hidden="true" max={total} value={correct}
-                                className={"col-start-1 mt-1.5 " + bar} />
-                            )}
+                            {total > 0 ? (
+                              <>
+                                <progress aria-hidden="true" max={total} value={correct}
+                                  className={bar + " " + difficultyColor[value]} />
+                                <p className="text-right font-semibold whitespace-nowrap">{percentage.format(correct / total)}</p>
+                              </>
+                            ) : <p className="col-span-2 text-xs text-muted-foreground">Sem respostas</p>}
                           </li>
                         );
                       })}
                     </ul>
                   </StatsSection>
-
-                  <div className="mt-6 border-t pt-4">
-                    <StatsSection id="subject-stats" title="Assuntos praticados">
-                      {summary.bySubject.length ? (
-                        <dl className="divide-y divide-border/75">
-                          {summary.bySubject.map(({ key, label, correct, total }) => (
-                            <StatRow key={key} label={label}><RateDetails correct={correct} total={total} compact /></StatRow>
-                          ))}
-                        </dl>
-                      ) : <p className="text-sm text-muted-foreground">Nenhuma resposta com assunto registrado.</p>}
-                      {summary.withoutSubject > 0 && <p className="mt-2 text-sm text-muted-foreground">
-                        Respostas sem assunto registrado: {summary.withoutSubject}.
-                      </p>}
-                    </StatsSection>
-                  </div>
                 </div>
 
-                <div className="min-w-0 border-t pt-5 lg:border-s lg:border-t-0 lg:ps-11 lg:pt-0">
-                  <section aria-labelledby="time-stats">
+                <div className={panel}>
+                  <StatsSection id="review-stats" title="Assuntos para revisar">
+                    {review.length ? (
+                      <ul className="divide-y divide-border/75" role="list">
+                        {review.map(({ key, label, correct, total }) => (
+                          <li key={key} className="flex items-center gap-3 py-1">
+                            <BookOpen className="size-[1.125rem] shrink-0 text-primary" aria-hidden="true" />
+                            <div className="min-w-0">
+                              <p className="text-sm leading-4 font-semibold wrap-anywhere">{label}</p>
+                              <p className="text-xs leading-4 text-muted-foreground"><RateDetails correct={correct} total={total} compact /></p>
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : <p className="text-sm text-muted-foreground">
+                      {hasReviewSample ? "Nenhum assunto atende ao critério de revisão." : "Ainda não há respostas suficientes por assunto."}
+                    </p>}
+                    <p className="mt-1 text-xs leading-snug text-muted-foreground">
+                      Pelo menos {reviewCriteria.minimumAnswers} respostas e menos de {reviewCriteria.accuracyPercent}% de acertos.
+                    </p>
+                  </StatsSection>
+                </div>
+
+                <div className={panel}>
+                  <StatsSection id="subject-stats" title="Assuntos praticados">
+                    {summary.bySubject.length ? (
+                      <dl className="divide-y divide-border/75">
+                        {summary.bySubject.map(({ key, label, correct, total }) => (
+                          <StatRow key={key} label={label}><RateDetails correct={correct} total={total} compact /></StatRow>
+                        ))}
+                      </dl>
+                    ) : <p className="text-sm text-muted-foreground">Nenhuma resposta com assunto registrado.</p>}
+                    {summary.withoutSubject > 0 && <p className="mt-2 text-sm text-muted-foreground">
+                      Respostas sem assunto registrado: {summary.withoutSubject}.
+                    </p>}
+                  </StatsSection>
+                </div>
+
+                <section aria-labelledby="time-stats" className={panel}>
                     <h2 id="time-stats" className={metricLabel}>Tempo médio de resolução</h2>
                     <p className="mt-1.5 font-display text-3xl leading-none font-bold wrap-anywhere sm:text-4xl">
                       {recorded ? <span>{formatDuration(time.total.totalMs / recorded)}</span> : durationPlaceholder}
@@ -195,28 +221,8 @@ export function StudentStatistics({ date }: { date: string }) {
                       <p>Nenhuma questão corrigida com tempo registrado.</p>
                       <p>Inicie o cronômetro antes de confirmar a resposta.</p>
                     </div>}
-                  </section>
-
-                  <div className="mt-3.5 border-t pt-3.5">
-                    <StatsSection id="review-stats" title="Assuntos para revisar">
-                      {review.length ? (
-                        <dl className="divide-y divide-border/75">
-                          {review.map(({ key, label, correct, total }) => (
-                            <StatRow key={key} label={label}><RateDetails correct={correct} total={total} compact /></StatRow>
-                          ))}
-                        </dl>
-                      ) : <p className="text-sm text-muted-foreground">
-                        {hasReviewSample ? "Nenhum assunto atende ao critério de revisão." : "Ainda não há respostas suficientes por assunto."}
-                      </p>}
-                      <p className="mt-1 text-sm text-muted-foreground">
-                        Pelo menos {reviewCriteria.minimumAnswers} respostas e menos de {reviewCriteria.accuracyPercent}% de acertos.
-                      </p>
-                    </StatsSection>
-                  </div>
-                </div>
-              </div>
-
-            </>
+                </section>
+            </div>
           )}
 
           {summary.byDate.length > 0 && (
@@ -264,7 +270,6 @@ export function StudentStatistics({ date }: { date: string }) {
       <p className="mt-6 text-xs leading-5 text-muted-foreground">
         {account.profile ? "Progresso vinculado à sua conta." : "Progresso armazenado neste navegador."}
       </p>
-      </div>
     </div>
   );
 }

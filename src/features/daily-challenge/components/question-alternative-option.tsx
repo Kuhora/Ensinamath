@@ -30,25 +30,26 @@ export function QuestionAlternativeOption({
   // A caixa da letra é o próprio rádio; a letra fica por cima sem capturar o clique.
   const box = correct ? "border-success bg-success"
     : incorrect ? "border-destructive bg-destructive"
-    : "border-input bg-background checked:border-primary checked:bg-primary" + (locked ? "" : " group-hover:border-foreground");
-  const letter = correct || incorrect || (checked && !graded) ? "text-background" : "text-foreground";
-  const surface = correct ? "bg-success/8"
-    : incorrect ? "bg-destructive/8"
-    : checked && !graded ? "bg-accent"
-    : locked ? "" : "hover:bg-surface";
+    : checked && !graded ? "border-primary bg-primary"
+    : "border-input bg-panel" + (locked ? "" : " group-hover:border-primary");
+  const letter = correct || incorrect ? "text-background" : checked && !graded ? "text-primary-foreground" : "text-foreground";
+  const surface = correct ? "border-success/55 bg-success/8"
+    : incorrect ? "border-destructive/55 bg-destructive/8"
+    : checked && !graded ? "border-primary bg-accent"
+    : "border-border bg-surface/45" + (locked ? "" : " hover:border-input hover:bg-surface");
   const FeedbackIcon = correct ? Check : X;
 
   return (
-    <li className={"group relative isolate flex min-w-0 flex-wrap items-center border-b border-border motion-safe:transition-colors " + surface}>
+    <li className={"group relative isolate flex min-w-0 flex-wrap items-center rounded-md border motion-safe:transition-colors " + surface}>
       <label
         htmlFor={id}
         className={
-          "flex min-h-14 shrink-0 items-center ps-1 pe-3 sm:ps-2" +
+          "flex min-h-12 shrink-0 items-center ps-2 pe-3 sm:ps-3" +
           (locked ? "" : " cursor-pointer") +
           (fullRow && !locked ? " after:absolute after:inset-0 after:z-10" : "")
         }
       >
-        <span className="relative grid size-8 shrink-0 place-items-center">
+        <span className="relative grid size-7 shrink-0 place-items-center">
           <input
             id={id}
             type="radio"
@@ -61,13 +62,13 @@ export function QuestionAlternativeOption({
             aria-describedby={feedback ? id + "-feedback" : undefined}
             className={"peer absolute inset-0 z-20 m-0 size-full appearance-none rounded-sm border-[1.5px] enabled:cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 motion-safe:transition-colors forced-colors:border-[CanvasText] forced-colors:forced-color-adjust-none forced-colors:checked:border-[Highlight] forced-colors:checked:bg-[Highlight] " + box}
           />
-          <span id={id + "-label"} className={"pointer-events-none relative z-30 font-display text-base leading-none font-bold forced-colors:text-[CanvasText] forced-colors:peer-checked:text-[HighlightText] " + letter}>
+          <span id={id + "-label"} className={"pointer-events-none relative z-30 font-display text-sm leading-none font-bold forced-colors:text-[CanvasText] forced-colors:peer-checked:text-[HighlightText] " + letter}>
             <span className="sr-only">Alternativa </span>
             {label}
           </span>
         </span>
       </label>
-      <div id={id + "-content"} className="challenge-alternative-content min-w-0 flex-1 py-3 pe-3 text-[1.0625rem]">
+      <div id={id + "-content"} className="challenge-alternative-content min-w-0 flex-1 py-2.5 pe-3 text-base">
         {children}
       </div>
       {feedback && (

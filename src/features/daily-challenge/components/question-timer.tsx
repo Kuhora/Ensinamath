@@ -152,7 +152,7 @@ export function QuestionTimer({ storageKey, generation, date, graded, submitting
         <p className="mt-1 text-xs leading-tight text-muted-foreground">{status}</p>
       </div>
       {!graded && (
-        <div className="flex shrink-0 gap-1">
+        <div className="challenge-timer-actions flex min-w-0 flex-wrap gap-1">
           <button type="button" className={buttonClass} aria-label={buttonText + " cronômetro"}
             disabled={submitting} onClick={() => controls.current?.toggle()}>
             <ToggleIcon className="size-4" aria-hidden="true" />
