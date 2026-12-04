@@ -23,13 +23,14 @@ export async function GET() {
     let cursor: string | undefined;
     for (;;) {
       const page = account.client.from("study_answers")
-        .select("item_id,challenge_id,challenge_date,alternative_id,difficulty,subject_id,subject_label,correct,elapsed_ms,origin")
+        .select("item_id,challenge_id,challenge_date,alternative_id,difficulty,subject_id,subject_label,correct,elapsed_ms,origin,import_validated")
         .order("item_id").limit(500);
       const { data, error } = await (cursor ? page.gt("item_id", cursor) : page);
       if (error) return privateJson({ status: "unavailable", profile }, 503);
       for (const row of data) {
+        const validatedByServer = row.origin === "server" || row.import_validated === true;
         answers.push({ itemId: row.item_id, challengeId: row.challenge_id, date: row.challenge_date,
-          alternativeId: row.alternative_id, difficulty: row.difficulty, correct: row.correct,
+          alternativeId: row.alternative_id, difficulty: row.difficulty, validatedByServer, correct: validatedByServer ? row.correct : null,
           elapsedMs: row.elapsed_ms, origin: row.origin, ...(row.subject_id && row.subject_label
             ? { subject: { id: row.subject_id, label: row.subject_label } } : {}) });
       }
@@ -40,7 +41,7 @@ export async function GET() {
     const date = officialToday();
     const today: SavedAnswer[] = [];
     let studyUnavailable = false;
-    await Promise.all(answers.filter((answer) => answer.date === date).map(async (answer) => {
+    await Promise.all(answers.filter((answer) => answer.date === date && answer.validatedByServer).map(async (answer) => {
       const grade = await gradeItem(answer.itemId, answer.alternativeId);
       if (grade.status !== "ok") {
         studyUnavailable ||= grade.status !== "unavailable";

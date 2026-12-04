@@ -85,7 +85,7 @@ export function StudentStatistics({ date }: { date: string }) {
         {account.status === "pending" ? "Sincronizando respostas…" : "Sincronização indisponível. O histórico pode estar incompleto."}
       </p>}
       {imports > 0 && <p className="mb-3 text-sm text-muted-foreground">
-        {imports === 1 ? "1 resposta importada" : imports + " respostas importadas"} do navegador. Os indicadores da conta usam correções sincronizadas pelo servidor.
+        {imports === 1 ? "1 resposta importada" : imports + " respostas importadas"} do navegador. Importações validadas pelo servidor entram nos indicadores. Os tempos importados são locais, sem verificação, e ficam fora das médias.
       </p>}
       {writeFailed && <p className="mb-3 text-sm">Algumas respostas só estão disponíveis nesta aba.</p>}
 
@@ -122,7 +122,7 @@ export function StudentStatistics({ date }: { date: string }) {
           {total === 0 ? (
             <section aria-labelledby="empty-stats-title" className={panel + " mt-4 sm:mt-5"}>
               <h2 id="empty-stats-title" className="font-display text-xl font-bold">
-                {account.profile ? "Nenhuma correção sincronizada ainda" : "Nenhuma resposta ainda"}
+                {account.profile ? "Nenhuma resposta validada ainda" : "Nenhuma resposta ainda"}
               </h2>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">Responda ao desafio para acompanhar seu desempenho.</p>
               <Link href="/" prefetch={false}

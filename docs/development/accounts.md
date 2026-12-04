@@ -116,9 +116,10 @@ um novo deploy. Para fechar também o acesso direto, siga o
 - O progresso remoto usa `getUser()`, RLS de leitura por titular e escrita
   restrita ao servidor. A fila local reenvia comprovantes de correção após
   reconexão. O primeiro registro aceito por conta e item é preservado.
-- A importação exige confirmação e valida o desafio, a data publicada e a
-  alternativa. O histórico mostra as importações por data. Os indicadores
-  da conta usam as correções sincronizadas pelo servidor. Lousa, rascunhos
+- A importação exige confirmação e usa o gabarito da versão publicada para
+  corrigir a alternativa selecionada. Importações validadas entram nos
+  indicadores da conta e mantêm a origem no histórico. Os tempos importados
+  permanecem sem verificação e ficam fora das médias. Lousa, rascunhos
   e cronômetro em andamento permanecem no dispositivo.
 - Na saída, o navegador tenta sincronizar a fila de todas as abas. Se
   houver pendências, o usuário pode cancelar ou confirmar o descarte.

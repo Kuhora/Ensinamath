@@ -23,6 +23,7 @@ export type StudyAnswer = Pick<LocalChallenge, "challengeId" | "date"> & {
   elapsedMs: number | null;
   subject?: StudySubject;
   origin?: "server" | "imported";
+  validatedByServer?: boolean;
   result: Pick<SavedGrade, "correct">;
 };
 
@@ -174,7 +175,7 @@ export function summarizeProgress(answers: Iterable<StudyAnswer>, officialDate: 
     dates.set(date, daily);
     if (answer.origin === "imported") {
       daily.imported = (daily.imported ?? 0) + 1;
-      continue;
+      if (answer.validatedByServer !== true) continue;
     }
     const hit = Number(result.correct);
     total++;
@@ -203,7 +204,7 @@ export function summarizeProgress(answers: Iterable<StudyAnswer>, officialDate: 
     } else {
       withoutSubject++;
     }
-    if (isElapsedMs(elapsedMs)) {
+    if (answer.origin !== "imported" && isElapsedMs(elapsedMs)) {
       time.total.count++;
       time.total.totalMs += elapsedMs;
       time.byDifficulty[difficulty].count++;

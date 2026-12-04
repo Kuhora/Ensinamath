@@ -21,7 +21,7 @@ const messages: Record<string, string> = {
   "oauth-invalido": "A autorização expirou ou já foi usada. Inicie o acesso de novo nesta página.",
   "oauth-indisponivel": "Não foi possível concluir a autorização com Google. Tente novamente.",
   "exclusao-verificada": "Identidade confirmada. Você pode excluir sua conta agora.",
-  imported: "Histórico do navegador importado.",
+  imported: "Histórico importado e respostas corrigidas pelo servidor.",
   references: "O histórico contém respostas que não correspondem a desafios publicados. As respostas já importadas foram preservadas.",
 };
 
@@ -103,8 +103,8 @@ export function AccountPage({ notice }: { notice?: string }) {
     setBusy(true);
     setMessage("");
     try {
-      const answers = [...anonymous.answers.values()].map(({ itemId, challengeId, date, alternativeId, elapsedMs, result }) => ({
-        itemId, challengeId, date, alternativeId, elapsedMs: parseElapsed(elapsedMs), correct: result.correct,
+      const answers = [...anonymous.answers.values()].map(({ itemId, challengeId, date, alternativeId, elapsedMs }) => ({
+        itemId, challengeId, date, alternativeId, elapsedMs: parseElapsed(elapsedMs),
       }));
       for (let index = 0; index < answers.length; index += importLimit) {
         if (getAccountProgress().generation !== generation) return;
@@ -218,7 +218,7 @@ export function AccountPage({ notice }: { notice?: string }) {
                   <h2 id="import-title" className={sectionTitle}>Importar histórico deste navegador</h2>
                   {hasLocalHistory ? (
                     <>
-                      <p className={sectionCopy}>Respostas importadas aparecem no histórico. Os indicadores da conta usam correções sincronizadas pelo servidor.</p>
+                      <p className={sectionCopy}>O servidor corrige as respostas importadas pelo gabarito oficial. Elas entram nas estatísticas da conta. Os tempos do navegador ficam fora das médias.</p>
                       <p className="mt-5 flex items-center gap-4 rounded-lg bg-surface px-4 py-4 font-semibold tabular-nums">
                         <span className="border-e pe-4 text-primary" aria-hidden="true"><Layers className="size-6" /></span>
                         {anonymous.answers.size} {anonymous.answers.size === 1 ? "resposta disponível" : "respostas disponíveis"}

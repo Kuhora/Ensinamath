@@ -63,8 +63,9 @@ export function CurrentQuestionTimer({ questionId }: { questionId: string }) {
   if (!ready) return null;
   const identity = { ...challenge, itemId: questionId };
   const status = responses.get(questionId)?.status;
+  const answer = answers.get(answerKey(identity));
   return <QuestionTimer storageKey={accountStorageKey(timerKey(identity), account.profile?.id ?? null)}
     generation={account.generation} date={challenge.date} graded={status === "graded"} submitting={status === "submitting"}
-    finalMs={answers.get(answerKey(identity))?.elapsedMs ?? null} />;
+    finalMs={answer?.elapsedMs ?? null} importedTime={answer?.origin === "imported"} />;
 }
 

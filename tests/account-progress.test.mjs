@@ -12,7 +12,9 @@ const answer = {
 };
 
 test("accepts only bounded study data in an import", () => {
-  assert.deepEqual(parseImport([answer]), [answer]);
+  const { correct: clientClaim, ...attempt } = answer;
+  assert.deepEqual(parseImport([attempt]), [attempt]);
+  assert.deepEqual(parseImport([{ ...attempt, correct: clientClaim }]), [attempt]);
   assert.equal(parseImport([{ ...answer, owner: answer.itemId }]), null);
   assert.equal(parseImport([{ ...answer, date: "2026-02-30" }]), null);
   assert.equal(parseImport([{ ...answer, elapsedMs: -1 }]), null);

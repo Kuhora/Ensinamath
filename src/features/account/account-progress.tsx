@@ -171,7 +171,7 @@ function applyRemote(remote: Remote, currency: number) {
   if (owner && (readLocal(ownerKey) === owner || writeLocal(ownerKey, owner))) markedOwner = owner;
   const base = changed ? { ...initial, generation: snapshot.generation + 1 } : snapshot;
   const answers = remote.status === "synced" ? new Map(remote.answers.map(({ correct, ...entry }) => [
-    answerKey(entry), { ...entry, result: { correct } },
+    answerKey(entry), { ...entry, result: { correct: correct === true } },
   ])) : new Map(base.answers);
   const solutions = remote.status === "synced" ? new Map(remote.today.map((answer) => [answerKey(answer), answer])) : new Map(base.solutions);
   let count = 0;

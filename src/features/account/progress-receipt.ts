@@ -1,9 +1,10 @@
 import "server-only";
 
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { localObject } from "../daily-challenge/local-storage";
 import { parseImport } from "./progress-input";
 
-type Answer = NonNullable<ReturnType<typeof parseImport>>[number];
+type Answer = NonNullable<ReturnType<typeof parseImport>>[number] & { correct: boolean };
 const secret = () => {
   const value = process.env.ACCOUNT_PROGRESS_SECRET;
   return value && /^[0-9a-f]{64}$/i.test(value) ? Buffer.from(value, "hex") : null;
@@ -25,7 +26,9 @@ export function readReceipt(owner: string, value: unknown) {
   const [payload, mac] = value.split(".");
   if (!timingSafeEqual(signature(key, owner, payload), Buffer.from(mac, "base64url"))) return null;
   try {
-    return parseImport([JSON.parse(Buffer.from(payload, "base64url").toString("utf8"))])?.[0] ?? null;
+    const fields = localObject(JSON.parse(Buffer.from(payload, "base64url").toString("utf8")));
+    const answer = parseImport([fields])?.[0];
+    return answer && typeof fields?.correct === "boolean" ? { ...answer, correct: fields.correct } : null;
   } catch {
     return null;
   }

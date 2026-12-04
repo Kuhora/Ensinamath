@@ -24,10 +24,10 @@ export async function confirmAnswer(
 
   const owner = progress?.owner;
   const answer = progress && isUuid(owner) && accountConfig() && parseImport([{
-    itemId: questionId, alternativeId, correct: result.value.correct, challengeId: progress.challengeId,
+    itemId: questionId, alternativeId, challengeId: progress.challengeId,
     date: progress.date, elapsedMs: parseElapsed(progress.elapsedMs),
   }])?.[0];
-  const receipt = answer && isUuid(owner) ? issueReceipt(owner, answer) : null;
+  const receipt = answer && isUuid(owner) ? issueReceipt(owner, { ...answer, correct: result.value.correct }) : null;
   return { ok: true, itemId: questionId, alternativeId, ...result.value,
     images: await resolveContentImages(result.value.solution), ...(receipt ? { receipt } : {}) };
 }

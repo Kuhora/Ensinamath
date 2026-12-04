@@ -63,8 +63,9 @@ const handoffRoles = [owner, ...executors, "ensinamath_migrator"].join(", ");
 const acquire = (roles) => `GRANT ${roles} TO CURRENT_USER WITH SET TRUE, INHERIT TRUE, ADMIN FALSE;\n`;
 const release = (roles) => `REVOKE ${roles} FROM CURRENT_USER GRANTED BY CURRENT_USER;\n`;
 
-const studyAnswers = provisionAsAdmin + "BEGIN;\n" + acquire(owner) + migrate(migrations[16]) + "\n" +
+const asStudyTableOwner = (sql) => provisionAsAdmin + "BEGIN;\n" + acquire(owner) + sql + "\n" +
   release(owner) + "COMMIT;";
+const studyAnswers = asStudyTableOwner(migrate(migrations[16]));
 const migrateWithRole = (file, db) =>
   execute("SET SESSION AUTHORIZATION ensinamath_migrator; BEGIN;\n" + migrate(file) + "\nCOMMIT;", db);
 const installManagedBase = (db) => {
@@ -123,7 +124,7 @@ try {
     assert.match(postgres(provisionAsAdmin + sql).stderr, /Incompatible .*role membership graph/);
     execute(provisionAsAdmin + release(executor));
   }
-  assert.equal(migrations.length, 22);
+  assert.equal(migrations.length, 23);
   assert.equal(migrations[5], "20261130150500_question_bank_ownership.sql");
   assert.equal(migrations[16], "20261203120000_study_answers.sql");
   const extensions = migrations.slice(17, 20);
@@ -158,6 +159,40 @@ try {
   migrateWithRole(questionVariants);
   assert.equal(execute("SELECT count(*) FROM supabase_migrations.schema_migrations;"), "22");
   testQuestionPresentation({ execute, postgres });
+  const validation = migrations[22];
+  assert.equal(validation, "20261204120500_validate_imported_study_answers.sql");
+  const previous = JSON.parse(historical);
+  assert.equal(execute(`WITH legacy AS (
+    INSERT INTO public.study_answers (owner_id, item_id, challenge_id, challenge_date, alternative_id,
+      difficulty, correct, elapsed_ms, origin)
+    SELECT saved.owner_id, i.id, i.challenge_id, saved.challenge_date, a.id, i.difficulty,
+      a.id <> key.correct_alternative_id, 15000, 'imported'
+    FROM public.study_answers saved
+    JOIN challenge_admin.daily_challenge_items i ON i.challenge_id = saved.challenge_id AND i.id <> saved.item_id
+    JOIN question_catalog.question_alternatives a ON a.version_id = i.version_id
+      AND a.position = CASE WHEN i.difficulty = 'medium' THEN 1 ELSE 2 END
+    JOIN question_grading.question_answers key ON key.version_id = i.version_id
+    WHERE saved.owner_id = '${previous.owner_id}' AND saved.item_id = '${previous.item_id}'
+    RETURNING correct
+  ) SELECT count(*) || '|' || count(*) FILTER (WHERE correct) FROM legacy;`), "2|1");
+  const originalClock = execute("SELECT pg_get_functiondef('challenge_admin.logical_date_at(timestamptz)'::regprocedure);");
+  execute(asStudyTableOwner(`SET LOCAL ROLE ensinamath_owner;
+    CREATE OR REPLACE FUNCTION challenge_admin.logical_date_at(at_time timestamptz) RETURNS date
+    LANGUAGE sql IMMUTABLE STRICT SET search_path = pg_catalog, pg_temp AS $$ SELECT DATE '${previous.challenge_date}' $$;
+    RESET ROLE;
+    ${migrate(validation)}
+    SET LOCAL ROLE ensinamath_owner;
+    ${originalClock};
+    RESET ROLE;`));
+  assert.equal(execute(`SELECT count(*) = 2 AND count(*) FILTER (WHERE s.correct) = 1
+    AND bool_and(s.import_validated AND s.elapsed_ms = 15000 AND s.correct = (s.alternative_id = key.correct_alternative_id))
+    FROM public.study_answers s JOIN challenge_admin.daily_challenge_items i ON i.id = s.item_id
+    JOIN question_grading.question_answers key ON key.version_id = i.version_id
+    WHERE s.origin = 'imported';`), "t");
+  assert.deepEqual(JSON.parse(execute(`SELECT (to_jsonb(s) - 'import_validated')::text FROM public.study_answers s
+    WHERE owner_id = '${previous.owner_id}' AND item_id = '${previous.item_id}';`)), previous);
+  assert.equal(execute(`SELECT NOT has_table_privilege('ensinamath_owner', 'public.study_answers', 'SELECT')
+    AND NOT has_column_privilege('ensinamath_owner', 'public.study_answers', 'correct', 'UPDATE');`), "t");
   execute(provisionAsAdmin + provision[1]);
 
   installManagedBase(cleanDatabase);
@@ -165,7 +200,8 @@ try {
   assertTaxonomy((sql) => execute(sql, cleanDatabase), vocabulary);
   migrateWithRole(variants, cleanDatabase);
   migrateWithRole(questionVariants, cleanDatabase);
-  assert.equal(execute("SELECT count(*) FROM supabase_migrations.schema_migrations;", cleanDatabase), "22");
+  execute(asStudyTableOwner(migrate(validation)), cleanDatabase);
+  assert.equal(execute("SELECT count(*) FROM supabase_migrations.schema_migrations;", cleanDatabase), "23");
   assert.equal(execute("SELECT count(*) FROM question_editorial.question_presentation_variants;", cleanDatabase), "0");
   assert.equal(execute("SELECT count(*) FROM question_editorial.solution_presentation_variants;", cleanDatabase), "0");
   assert.equal(execute("SELECT count(*) FROM challenge_admin.daily_challenges;", cleanDatabase), "0");
@@ -179,7 +215,7 @@ try {
       AND NOT has_table_privilege('authenticated', oid, 'INSERT,UPDATE,DELETE')
       AND NOT has_table_privilege('anon', oid, 'SELECT,INSERT,UPDATE,DELETE')
       FROM pg_class WHERE oid = 'public.study_answers'::regclass;`), "t");
-  console.log("As 22 migrações foram aplicadas em banco limpo e na atualização com permissões delegadas no PostgreSQL 17.");
+  console.log("As 23 migrações foram aplicadas no PostgreSQL 17. Importações antigas recalculadas e respostas sincronizadas preservadas.");
 } finally {
   const removed = docker(["rm", "--force", "--volumes", container]);
   assert.equal(removed.status, 0, removed.error?.message ?? removed.stderr);

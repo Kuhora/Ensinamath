@@ -17,13 +17,14 @@ export function elapsedForGrade(key: string) {
   return activeTimers.get(key)?.() ?? loadTimer(key)?.elapsedMs ?? null;
 }
 
-export function QuestionTimer({ storageKey, generation, date, graded, submitting, finalMs }: {
+export function QuestionTimer({ storageKey, generation, date, graded, submitting, finalMs, importedTime }: {
   storageKey: string;
   generation: number;
   date: string;
   graded: boolean;
   submitting: boolean;
   finalMs: number | null;
+  importedTime: boolean;
 }) {
   const controls = useRef<{ toggle: () => void; reset: () => void } | null>(null);
   const [display, setDisplay] = useState<TimerState | null>(null);
@@ -127,7 +128,7 @@ export function QuestionTimer({ storageKey, generation, date, graded, submitting
   const running = display?.running ?? false;
   const buttonText = running ? "Pausar" : display ? "Retomar" : "Iniciar";
   const ToggleIcon = running ? Pause : Play;
-  const status = graded ? (finalMs === null ? "Sem tempo medido" : "Tempo final")
+  const status = graded ? (finalMs === null ? "Sem tempo medido" : importedTime ? "Tempo local não verificado" : "Tempo final")
     : submitting ? "Aguardando correção" : running ? "Em andamento" : display ? "Em pausa" : "Pronto para iniciar";
   const buttonClass = "inline-flex size-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-sm border border-input text-xs font-medium hover:border-primary hover:text-primary disabled:cursor-default disabled:opacity-50 motion-safe:transition-colors min-[1000px]:w-auto min-[1000px]:px-3";
 

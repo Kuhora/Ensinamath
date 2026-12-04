@@ -4,13 +4,13 @@ import { localObject } from "../daily-challenge/local-storage.ts";
 
 type ImportAnswer = Parameters<typeof answerKey>[0] & {
   alternativeId: string;
-  correct: boolean;
   elapsedMs: number | null;
 };
 
 export type AccountAnswer = Omit<StudyAnswer, "result"> & {
-  correct: boolean;
+  correct: boolean | null;
   origin: "server" | "imported";
+  validatedByServer: boolean;
 };
 
 export const importLimit = 100;
@@ -24,12 +24,12 @@ export function parseImport(value: unknown): ImportAnswer[] | null {
   const answers = new Map<string, ImportAnswer>();
   for (const entry of value) {
     const fields = localObject(entry);
-    if (!fields || Object.keys(fields).length !== 6) return null;
-    const { challengeId, date, itemId, alternativeId, correct, elapsedMs } = fields;
+    if (!fields || Object.keys(fields).length !== (Object.hasOwn(fields, "correct") ? 6 : 5)) return null;
+    const { challengeId, date, itemId, alternativeId, elapsedMs } = fields;
     const input = parseGradeItemInput(itemId, alternativeId);
     if (!isUuid(challengeId) || !isCivilDate(date) || input.status !== "ok" ||
-      typeof correct !== "boolean" || (elapsedMs !== null && parseElapsed(elapsedMs) === null)) return null;
-    const answer = { challengeId, date, ...input.value, correct, elapsedMs: parseElapsed(elapsedMs) };
+      (elapsedMs !== null && parseElapsed(elapsedMs) === null)) return null;
+    const answer = { challengeId, date, ...input.value, elapsedMs: parseElapsed(elapsedMs) };
     const key = answerKey(answer);
     if (answers.has(key)) return null;
     answers.set(key, answer);

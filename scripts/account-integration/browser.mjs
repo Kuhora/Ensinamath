@@ -107,6 +107,9 @@ async function browserSession(page) {
 }
 
 async function checkAccountLayout(page) {
+  await button(page, "Aparência").click();
+  await page.getByRole("radio", { name: "Sistema", exact: true }).check();
+  await button(page, "Fechar aparência").click();
   for (const colorScheme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme });
     await page.locator("html." + colorScheme).waitFor({ state: "attached" });
@@ -267,14 +270,15 @@ export async function testBrowser(stack) {
     ]);
     await a.unroute("**" + stats, alterImport);
     assert.equal(importResponse.status(), 200, "O histórico anônimo deve ser aceito na conta.");
-    await text(a, "Histórico do navegador importado.").waitFor();
+    await text(a, "Histórico importado e respostas corrigidas pelo servidor.").waitFor();
     const imported = (await progress(a)).answers[0];
-    assert.equal(imported.correct, true);
+    assert.equal(imported.correct, false);
     assert.equal(imported.origin, "imported");
+    assert.equal(imported.validatedByServer, true);
     assert.ok(imported.subject?.id);
     assert.equal(imported.elapsedMs, 1);
     const { itemId, challengeId, date, alternativeId, elapsedMs } = imported;
-    const entry = { itemId, challengeId, date, alternativeId, elapsedMs, correct: false };
+    const entry = { itemId, challengeId, date, alternativeId, elapsedMs };
     const form = { action: "import", confirmed: true, expected: owner, answers: [entry] };
     assert.equal((await mutate(a, { ...form, confirmed: false })).status(), 400);
     assert.equal((await mutate(a, { ...form, answers: [{ ...entry, owner_id: owner }] })).status(), 400);
@@ -283,18 +287,33 @@ export async function testBrowser(stack) {
     const future = items.at(-1);
     assert.equal((await mutate(a, { ...form, answers: [{ ...entry,
       itemId: future.itemId, challengeId: future.challengeId, date: future.date }] })).status(), 422);
-    assert.equal((await mutate(a, form)).status(), 200);
-    assert.equal((await progress(a)).answers[0].correct, true);
+    assert.equal((await mutate(a, { ...form, answers: [{ ...entry, alternativeId: "option-1" }] })).status(), 200);
+    assert.deepEqual((await progress(a)).answers[0], imported);
     log("Google simulado, PKCE real, cancelamento, código inválido, idempotência e importação consentida");
 
     await login(mobile, emailA);
     for (const page of [a, mobile]) {
       await page.goto(site + "/estatisticas");
-      await text(page, "0 acertos em 0 questões").waitFor();
+      await text(page, "0 acertos em 1 questão").waitFor();
       await page.getByRole("table", { name: "Histórico" }).getByText("1 importada", { exact: true }).waitFor();
     }
-    log("importação adulterada preservada no histórico sem alterar indicadores em dois dispositivos");
+    log("acerto local adulterado ignorado e importação corrigida incluída nos indicadores em dois dispositivos");
+    const importTester = await browser.newPage();
+    try {
+      await login(importTester, "importacao@ensinamath.test");
+      const learner = (await progress(importTester)).profile.id;
+      assert.equal((await mutate(importTester, { ...form, expected: learner,
+        answers: [{ ...entry, alternativeId: "option-1", correct: false }] })).status(), 200);
+      const [correctImport] = (await progress(importTester)).answers;
+      assert.equal(correctImport.correct, true);
+      assert.equal(correctImport.validatedByServer, true);
+      await importTester.goto(site + "/estatisticas");
+      await text(importTester, "1 acerto em 1 questão").waitFor();
+    } finally {
+      await importTester.close();
+    }
     await mobile.goto(site);
+    await text(mobile, "Tempo local não verificado").waitFor();
     await text(mobile, "Você errou.").waitFor();
     await text(mobile, "Ver resolução comentada").click();
     await mobile.locator("details[open] .katex").waitFor();
@@ -307,13 +326,16 @@ export async function testBrowser(stack) {
     const winner = await until(async () => (await progress(a)).answers?.find((answer) => answer.difficulty === "medium"),
       "As correções concorrentes precisam sincronizar.");
     assert.equal(winner.origin, "server");
+    assert.equal((await mutate(a, { ...form, answers: [{ itemId: winner.itemId, challengeId: winner.challengeId,
+      date: winner.date, elapsedMs: 1, alternativeId: winner.alternativeId === "option-1" ? "option-2" : "option-1" }] })).status(), 200);
+    assert.deepEqual((await progress(a)).answers.find((answer) => answer.itemId === winner.itemId), winner);
     await until(async () => (await progress(mobile)).answers?.find((answer) => answer.itemId === winner.itemId)?.correct === winner.correct,
       "O segundo dispositivo precisa recuperar o primeiro resultado.");
     assert.equal((await stack.admin.query("SELECT count(*)::int AS total FROM public.study_answers WHERE owner_id = $1 AND item_id = $2",
       [owner, winner.itemId])).rows[0].total, 1);
     for (const page of [a, mobile]) {
       await page.goto(site + "/estatisticas");
-      await text(page, winner.correct ? "1 acerto em 1 questão" : "0 acertos em 1 questão").waitFor();
+      await text(page, winner.correct ? "1 acerto em 2 questões" : "0 acertos em 2 questões").waitFor();
       await page.getByRole("table", { name: "Histórico" }).getByText("1 importada", { exact: true }).waitFor();
     }
     log("recuperação em dois contextos, concorrência e uma única resposta por item");

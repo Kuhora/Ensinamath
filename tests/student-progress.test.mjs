@@ -56,20 +56,33 @@ test("deduplica respostas e dias, inclui participação parcial e calcula a taxa
   assert.equal(summarizeProgress([...complete, ...day("2026-11-30", 8)], "2026-11-30").completed, 1);
 });
 
-test("indicadores da conta usam correções sincronizadas e mantêm as importações no histórico", () => {
+test("conta usa importações validadas em todos os indicadores, preserva a origem e exclui seus tempos", () => {
   const date = "2026-12-02";
   const [first, second, third] = day(date, 1);
-  const imported = { ...second, origin: "imported", elapsedMs: 1, result: { ...second.result, correct: true } };
-  const pending = { ...third, elapsedMs: 1 };
-  const verified = { ...first, origin: "server", elapsedMs: 3200 };
-  const history = summarizeProgress([imported, pending, verified, imported], date, "account");
-  assert.equal(history.total, 1);
-  assert.equal(history.correct, 1);
-  assert.equal(history.completed, 0);
-  assert.equal(history.perfectChallenges, 0);
-  assert.equal(history.streak.current, 0);
+  const subject = { id: "functions", label: "Funções" };
+  const importAnswer = (answer, correct, extra = {}) => ({
+    ...answer, ...extra, origin: "imported", validatedByServer: true, elapsedMs: 1,
+    result: { correct },
+  });
+  const verified = { ...first, origin: "server", validatedByServer: true, elapsedMs: 3200 };
+  const pending = { ...day(date, 3)[0], elapsedMs: 1 };
+  const unverified = { ...importAnswer(day(date, 4)[0], true), validatedByServer: false };
+  const imported = importAnswer(second, false, { subject });
+  const perfect = day("2026-12-01", 2).map((answer) => importAnswer(answer, true));
+  const history = summarizeProgress([imported, pending, verified, imported, unverified,
+    importAnswer(third, false, { subject }), ...perfect.map((answer) => ({ ...answer, subject }))], date, "account");
+  assert.equal(history.total, 6);
+  assert.equal(history.correct, 4);
+  assert.equal(history.completed, 2);
+  assert.equal(history.perfectChallenges, 1);
+  assert.deepEqual(history.streak, { current: 2, best: 2 });
+  assert.deepEqual(history.byDifficulty.medium, { total: 2, correct: 1 });
+  assert.deepEqual(history.bySubject, [{ key: "functions", label: "Funções", total: 5, correct: 3, review: false }]);
+  const needsReview = summarizeProgress([verified, imported, importAnswer(third, false, { subject }),
+    { ...perfect[0], subject }], date, "account");
+  assert.equal(needsReview.bySubject[0].review, true);
   assert.deepEqual(history.time.total, { count: 1, totalMs: 3200 });
-  assert.deepEqual(history.byDate, [{ date, total: 1, correct: 1, completed: false, imported: 1 }]);
+  assert.deepEqual(history.byDate[0], { date, total: 3, correct: 1, completed: true, imported: 3 });
 });
 
 test("sequências cruzam meses e se encerram depois de uma lacuna oficial", () => {
