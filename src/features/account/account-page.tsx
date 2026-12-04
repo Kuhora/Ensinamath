@@ -28,7 +28,7 @@ const messages: Record<string, string> = {
 const primary = "min-h-12 w-fit rounded-md bg-primary px-5 py-2 text-base font-semibold text-primary-foreground enabled:hover:bg-primary-hover disabled:cursor-default disabled:opacity-50 motion-safe:transition-colors";
 const linkButton = "inline-flex min-h-11 items-center text-sm font-medium text-primary underline underline-offset-4 hover:text-primary-hover";
 const googleButtonFont = localFont({ src: "./roboto-medium.woff2", weight: "500", display: "swap" });
-const sectionTitle = "text-xl font-semibold tracking-tight sm:text-2xl";
+const sectionTitle = "font-display text-xl font-bold tracking-tight sm:text-2xl";
 const sectionCopy = "mt-3 text-base leading-7 text-muted-foreground";
 const columns = "grid gap-y-6 pt-6 sm:pt-7 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]";
 const leftColumn = "min-w-0 lg:pe-8 xl:pe-9";
@@ -149,7 +149,7 @@ export function AccountPage({ notice }: { notice?: string }) {
   return (
     <div data-study-page="" className="lg:pt-3">
       <header className="border-b pb-5 sm:pb-7">
-        <h1 className="text-4xl leading-tight font-semibold tracking-tight sm:text-5xl">
+        <h1 className="font-display text-4xl leading-tight font-bold tracking-tight sm:text-5xl">
           {profile ? "Sua conta" : account.status === "disabled" || account.status === "checking" ? "Conta" : "Entrar"}
         </h1>
         {profile && (

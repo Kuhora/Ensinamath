@@ -24,7 +24,7 @@ const actionRequest = (request) => request.method() === "POST" && Boolean(reques
 const frame = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
 
 async function open(page, mode) {
-  await button(page, "Abrir rascunho").press("Enter");
+  await button(page, "Abrir rascunho").and(page.locator(":enabled")).press("Enter");
   await canvas(page).waitFor();
   await page.waitForFunction(() => document.querySelector("canvas[aria-label]")?.width > 0);
   assert.equal(await page.locator("canvas").count(), 2);
@@ -176,7 +176,17 @@ async function desktop(page) {
   await closed(page);
   await open(page, "desktop");
   assert.deepEqual(await raster(page), hard);
-  await page.reload();
+  const release = Promise.withResolvers();
+  await page.route("**/api/study-progress", async (route) => {
+    await release.promise;
+    await route.continue();
+  }, { times: 1 });
+  try {
+    await Promise.all([page.waitForRequest("**/api/study-progress"), page.reload()]);
+    assert.equal(await button(page, "Abrir rascunho").isDisabled(), true);
+  } finally {
+    release.resolve();
+  }
   await closed(page);
   await open(page, "desktop");
   assert.deepEqual(await raster(page), hard);
@@ -194,9 +204,9 @@ async function responsive(page) {
   const saved = await raster(page);
   assert.ok(saved.ink > 0);
   await page.getByRole("navigation", { name: "Navegação principal" }).getByRole("link", { name: "Desafio diário" }).waitFor();
-  await button(page, "Configurações").click();
+  await button(page, "Aparência").click();
   await page.getByRole("radio", { name: "Escuro", exact: true }).check();
-  await button(page, "Fechar configurações").click();
+  await button(page, "Fechar aparência").click();
   await page.waitForFunction(() => document.documentElement.classList.contains("dark"));
   assert.deepEqual(await raster(page), saved);
 
@@ -252,10 +262,10 @@ async function responsive(page) {
   await button(page, "Fechar rascunho").waitFor();
   assert.deepEqual(await raster(page), saved);
 
-  await button(page, "Configurações").click();
+  await button(page, "Aparência").click();
   await page.setViewportSize({ width: 390, height: 760 });
   await modal(page).waitFor();
-  await page.getByRole("dialog", { name: "Configurações" }).waitFor({ state: "hidden" });
+  await page.getByRole("dialog", { name: "Aparência" }).waitFor({ state: "hidden" });
   assert.ok(await focused(button(page, "Voltar à questão")));
   await page.keyboard.press("Escape");
   await closed(page);

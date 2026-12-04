@@ -20,14 +20,15 @@ const rowClass =
 
 function Brand() {
   return (
-    <div className="flex shrink-0 items-center gap-2">
-      <span className="grid size-8 shrink-0 place-items-center rounded-md bg-primary text-primary-foreground">
-        <Pi size={19} aria-hidden="true" />
+    <Link href="/" prefetch={false} aria-label="RoadMath, página inicial"
+      className="flex min-h-11 shrink-0 items-center gap-2 rounded-md text-foreground md:justify-self-start">
+      <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-md border-[1.5px] border-current">
+        <Pi size={16} strokeWidth={2.25} />
       </span>
-      <span className="font-semibold tracking-tight">
+      <span className="font-display text-lg leading-none font-bold tracking-[-0.01em]">
         RoadMath
       </span>
-    </div>
+    </Link>
   );
 }
 
@@ -53,9 +54,9 @@ function Navigation() {
               prefetch={false}
               aria-current={pathname === href ? "page" : undefined}
               title={label}
-              className={rowClass + " text-muted-foreground hover:bg-accent/80 aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-accent-foreground"}
+              className={rowClass + " text-muted-foreground hover:text-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground max-md:hover:bg-surface max-md:aria-[current=page]:bg-accent max-md:aria-[current=page]:text-accent-foreground md:relative md:aria-[current=page]:after:absolute md:aria-[current=page]:after:inset-x-2.5 md:aria-[current=page]:after:-bottom-[calc(0.625rem+1px)] md:aria-[current=page]:after:h-0.5 md:aria-[current=page]:after:bg-primary"}
             >
-              <Icon size={18} className="shrink-0 md:hidden lg:block" aria-hidden="true" />
+              <Icon size={18} className="shrink-0 md:hidden" aria-hidden="true" />
               <NavigationLabel label={label} />
             </Link>
           </li>
@@ -73,10 +74,22 @@ function CurrentStreak() {
   if (!days) return null;
   return (
     <Link href="/estatisticas" prefetch={false} aria-label={`Sequência atual de ${days} ${days === 1 ? "dia" : "dias"}. Ver estatísticas`}
-      className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-md text-sm font-medium text-primary tabular-nums hover:bg-accent">
+      className="inline-flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-md text-sm font-semibold text-primary tabular-nums hover:bg-surface">
       <Flame size={17} aria-hidden="true" />
       {days}
     </Link>
+  );
+}
+
+function SiteFooter() {
+  return (
+    <footer className="flex flex-col items-center border-t px-5 py-2 text-center text-sm text-muted-foreground sm:px-8">
+      <p>Três questões de matemática por dia, com resoluções comentadas.</p>
+      <Link href="/privacidade" prefetch={false}
+        className="inline-flex min-h-6 items-center rounded-sm px-2 underline-offset-4 hover:text-foreground hover:underline">
+        Privacidade
+      </Link>
+    </footer>
   );
 }
 
@@ -85,27 +98,17 @@ export function AppShell({ children }: { children: ReactNode }) {
     <AppChrome
       brand={<Brand />}
       navigation={<Navigation />}
-      controls={
-        <>
-          <CurrentStreak />
-          <AppearanceSettings />
-        </>
-      }
+      controls={<CurrentStreak />}
+      settings={<AppearanceSettings />}
+      footer={<SiteFooter />}
     >
       <main
         id="main-content"
         tabIndex={-1}
-        className="mx-auto w-full max-w-3xl grow px-5 pt-8 pb-16 sm:px-8 sm:pt-12 has-[[data-daily-workspace]]:max-w-none has-[[data-study-page]]:max-w-[76rem]"
+        className="mx-auto w-full max-w-3xl grow px-5 pt-8 pb-14 sm:px-8 sm:pt-12 has-[[data-daily-workspace]]:max-w-none has-[[data-study-page]]:max-w-[76rem] has-[[data-section-band]]:max-w-none! has-[[data-section-band]]:pt-0!"
       >
         {children}
       </main>
-      <footer className="mx-auto w-full max-w-3xl px-5 pb-6 sm:px-8 [main:has([data-study-page])+&]:max-w-[76rem]">
-        <Link href="/privacidade" prefetch={false}
-          className="inline-flex min-h-11 items-center rounded-sm text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
-        >
-          Privacidade
-        </Link>
-      </footer>
     </AppChrome>
   );
 }
