@@ -79,7 +79,7 @@ O cabeçalho horizontal inclui Desafio diário, Estatísticas, Conta, Configura�
 
 ## 13 — Contas opcionais
 
-O acesso ao desafio diário continua disponível sem cadastro. A conta opcional usa Supabase Auth por e-mail e senha e permite sincronizar o progresso entre dispositivos, importar o histórico do navegador com confirmação e excluir a conta. As resoluções continuam disponíveis pelo fluxo de correção do dia. A lousa e os rascunhos permanecem no dispositivo. A disponibilização no MVP ou em atualização posterior ainda depende de confirmação.
+O acesso ao desafio diário continua disponível sem cadastro. Quando habilitada, a conta opcional usa login com Google pelo Supabase Auth, permite sincronizar o progresso entre dispositivos e exige reconfirmação da identidade para excluir a conta. A importação do histórico local exige confirmação. O servidor revalida as respostas importadas com o gabarito da versão da questão e inclui as validadas nos indicadores. O histórico preserva a origem dessas respostas, e os tempos importados ficam fora das métricas de tempo. As resoluções continuam disponíveis pelo fluxo de correção do dia. A lousa e os rascunhos permanecem no dispositivo. A ativação pública depende de autorização.
 
 ## 14 — Monetização futura
 

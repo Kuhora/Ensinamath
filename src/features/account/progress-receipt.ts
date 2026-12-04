@@ -2,25 +2,22 @@ import "server-only";
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { localObject } from "../daily-challenge/local-storage";
+import { readAccountSigningKey } from "./account-config.ts";
 import { parseImport } from "./progress-input";
 
 type Answer = NonNullable<ReturnType<typeof parseImport>>[number] & { correct: boolean };
-const secret = () => {
-  const value = process.env.ACCOUNT_PROGRESS_SECRET;
-  return value && /^[0-9a-f]{64}$/i.test(value) ? Buffer.from(value, "hex") : null;
-};
 const signature = (key: Buffer, owner: string, payload: string) =>
   createHmac("sha256", key).update("study-answer:v1:" + owner + ":" + payload).digest();
 
 export function issueReceipt(owner: string, answer: Answer) {
-  const key = secret();
+  const key = readAccountSigningKey();
   if (!key) return null;
   const payload = Buffer.from(JSON.stringify(answer)).toString("base64url");
   return payload + "." + signature(key, owner, payload).toString("base64url");
 }
 
 export function readReceipt(owner: string, value: unknown) {
-  const key = secret();
+  const key = readAccountSigningKey();
   if (!key || typeof value !== "string" || value.length > 4096 ||
     !/^[\w-]+\.[\w-]{43}$/.test(value)) return null;
   const [payload, mac] = value.split(".");

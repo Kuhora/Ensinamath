@@ -6,6 +6,9 @@ import { isAuthRetryableFetchError, type AuthError } from "@supabase/supabase-js
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import { isUuid } from "../daily-challenge/challenge-contracts";
+import { accountConfig } from "./account-config.ts";
+
+export { accountConfig, getAccountConfiguration } from "./account-config.ts";
 
 const sessionCookie = "ensinamath-google-auth";
 const ownerCookie = "ensinamath-account-owner";
@@ -15,21 +18,13 @@ const confirmationSeconds = 300;
 export const googleCallbackPath = "/auth/callback";
 export const privateHeaders = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
 
-export function accountConfig() {
-  if (process.env.ACCOUNTS_ENABLED !== "1") return null;
-  const { SUPABASE_AUTH_URL: url, SUPABASE_AUTH_KEY: key, ACCOUNT_SITE_URL: site } = process.env;
-  if (!url || !key || !site) return null;
-  try {
-    const auth = new URL(url);
-    const app = new URL(site);
-    if (auth.origin !== url || app.origin !== site) return null;
-    for (const endpoint of [auth, app]) {
-      if (endpoint.protocol !== "https:" && !(endpoint.protocol === "http:" && endpoint.hostname === "127.0.0.1")) return null;
-    }
-    return { url, key, site, secure: app.protocol === "https:" };
-  } catch {
-    return null;
-  }
+function isSessionCookie(name: string) {
+  return name === sessionCookie || name.startsWith(sessionCookie + ".");
+}
+
+export async function hasAccountCookies() {
+  const jar = await cookies();
+  return jar.getAll().some(({ name }) => name === ownerCookie || isSessionCookie(name));
 }
 
 export function privateJson<T>(data: T, status = 200) {
@@ -43,7 +38,7 @@ export function authUnavailable(error: AuthError | null) {
 export async function openAccount() {
   const config = accountConfig();
   if (!config) return null;
-  const { url: authUrl, site } = config;
+  const { url: authUrl, site, signingKey } = config;
   const jar = await cookies();
   const options = { path: "/", secure: config.secure, httpOnly: true, sameSite: "lax" as const };
   const owner = () => {
@@ -79,9 +74,7 @@ export async function openAccount() {
   };
   const sessionId = async () => (await client.auth.getClaims()).data?.claims.session_id;
   function deletionSignature(id: string, expires: number) {
-    const secret = process.env.ACCOUNT_PROGRESS_SECRET;
-    if (!secret || !/^[0-9a-f]{64}$/i.test(secret)) return null;
-    return createHmac("sha256", Buffer.from(secret, "hex")).update(`account-delete:v1:${id}:${expires}`).digest();
+    return createHmac("sha256", signingKey).update(`account-delete:v1:${id}:${expires}`).digest();
   }
   async function deletionAllowed() {
     const proof = jar.get(deletionCookie)?.value;
@@ -157,9 +150,6 @@ export async function openAccount() {
         }
       }
     }
-  }
-  function isSessionCookie(name: string) {
-    return name === sessionCookie || name.startsWith(sessionCookie + ".");
   }
   const clear = () => {
     for (const { name } of jar.getAll()) {

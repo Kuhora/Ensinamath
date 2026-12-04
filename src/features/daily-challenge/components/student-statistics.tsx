@@ -1,8 +1,9 @@
 "use client";
 
 import { BookOpen, ChartNoAxesColumnIncreasing } from "lucide-react";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import Link from "next/link";
+import { refreshAccountProgress } from "@/features/account/account-progress";
 import { difficultyOptions } from "../difficulty";
 import { reviewCriteria, summarizeProgress } from "../student-progress";
 import { useDailyWorkRetention } from "./daily-scratchpad-provider";
@@ -63,6 +64,13 @@ function RateDetails({ correct, total, compact }: { correct: number; total: numb
 export function StudentStatistics({ date }: { date: string }) {
   useDailyWorkRetention(date);
   const { answers, ready, writeFailed, account } = useStudentProgress();
+  const [retrying, setRetrying] = useState(false);
+  const unavailable = account.status === "unavailable";
+  const expired = account.status === "expired";
+  const showStats = ready && !expired && (!unavailable || account.historyReady);
+  const error = expired ? "Sua sessão expirou. Entre novamente para consultar seu histórico."
+    : unavailable && account.historyReady ? "Sincronização indisponível. O histórico pode estar incompleto."
+      : unavailable ? "Não foi possível carregar seu histórico." : null;
   const summary = summarizeProgress(answers.values(), date, account.profile ? "account" : "local");
   const { accuracy, correct, total, time } = summary;
   const imports = [...answers.values()].filter(({ origin }) => origin === "imported").length;
@@ -92,15 +100,26 @@ export function StudentStatistics({ date }: { date: string }) {
           <time dateTime={date} className="text-xs text-muted-foreground">{dateFormat.format(new Date(date))}</time>
         </div>
       </header>
-      {account.profile && account.status !== "synced" && <p className="mb-3 text-sm text-muted-foreground" role="status">
-        {account.status === "pending" ? "Sincronizando respostas…" : "Sincronização indisponível. O histórico pode estar incompleto."}
+      {account.status === "pending" && <p className="mb-3 text-sm text-muted-foreground" role="status">
+        Sincronizando respostas…
       </p>}
-      {imports > 0 && <p className="mb-3 text-sm text-muted-foreground">
+      {error && <div className={panel + " mb-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm"}>
+        <p role="status" className="text-muted-foreground">{error}</p>
+        <button type="button" disabled={retrying} onClick={() => {
+          setRetrying(true);
+          void refreshAccountProgress().finally(() => setRetrying(false));
+        }} className="inline-flex min-h-11 cursor-pointer items-center rounded-sm border border-input px-3 font-semibold enabled:hover:border-primary enabled:hover:text-primary disabled:cursor-default disabled:opacity-50">
+          {retrying ? "Tentando novamente…" : "Tentar novamente"}
+        </button>
+        {expired && <Link href="/conta" className="inline-flex min-h-11 items-center font-semibold text-primary hover:underline">Ir para Conta</Link>}
+      </div>}
+      {showStats && imports > 0 && <p className="mb-3 text-sm text-muted-foreground">
         {imports === 1 ? "1 resposta importada" : imports + " respostas importadas"} do navegador. Importações validadas pelo servidor entram nos indicadores. Os tempos importados são locais, sem verificação, e ficam fora das médias.
       </p>}
-      {writeFailed && <p className="mb-3 text-sm">Algumas respostas só estão disponíveis nesta aba.</p>}
+      {showStats && writeFailed && <p className="mb-3 text-sm">Algumas respostas só estão disponíveis nesta aba.</p>}
 
-      {!ready ? <p role="status" className="text-sm text-muted-foreground">Carregando estatísticas…</p> : (
+      {!ready && !error && <p role="status" className="text-sm text-muted-foreground">Carregando estatísticas…</p>}
+      {showStats && (
         <>
           <section aria-label="Indicadores gerais">
             <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -267,9 +286,9 @@ export function StudentStatistics({ date }: { date: string }) {
           )}
         </>
       )}
-      <p className="mt-6 text-xs leading-5 text-muted-foreground">
+      {showStats && <p className="mt-6 text-xs leading-5 text-muted-foreground">
         {account.profile ? "Progresso vinculado à sua conta." : "Progresso armazenado neste navegador."}
-      </p>
+      </p>}
     </div>
   );
 }

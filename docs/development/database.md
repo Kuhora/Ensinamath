@@ -125,9 +125,16 @@ entre a estrutura e a ativação da taxonomia.
 | `20261204120000_question_taxonomy_v11` | Doze subassuntos adicionais e preservação do vocabulário histórico |
 | `20261204120100_item_editorial_rectifications` | Revisões de classificação e resolução com histórico e vigência por item |
 | `20261204120200_project_item_rectifications` | Projeção das retificações na leitura, na correção e no assunto registrado |
+| `20261204120300_solution_presentation_variants` | Variantes editoriais de apresentação das resoluções |
+| `20261204120400_question_presentation_variants` | Variantes editoriais de enunciados e alternativas |
+| `20261204120500_validate_imported_study_answers` | Correção pelo gabarito oficial e validação retroativa das respostas importadas |
 
-A migração `20261203120000_study_answers` exige o administrador do banco
-integrado ao Supabase Auth. As posteriores seguem o fluxo de `ensinamath_migrator`.
-O ambiente local persistente usa apenas o catálogo. O
-[ensaio de contas](accounts.md#ensaio-local) aplica a sequência completa em um
-ambiente descartável com Auth.
+As 23 migrações seguem a ordem da tabela. A versão 17 (`study_answers`) exige
+o administrador do banco integrado ao Supabase Auth. As versões 18 a 22 usam
+`ensinamath_migrator`. Inicie a versão 23 com o proprietário de
+`public.study_answers` e conceda temporariamente a associação a `ensinamath_owner`
+na mesma transação, conforme o [procedimento de publicação](release.md#preparar-o-banco).
+O próprio arquivo alterna para esse papel ao recalcular as importações.
+
+O ambiente local persistente usa apenas o catálogo. O [ensaio de contas](accounts.md#ensaio-local)
+aplica a sequência completa em um ambiente descartável com Auth.

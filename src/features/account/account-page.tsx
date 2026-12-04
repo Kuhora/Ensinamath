@@ -6,7 +6,7 @@ import Image from "next/image";
 import localFont from "next/font/local";
 import { useEffect, useState, type FormEvent } from "react";
 import { useAnonymousProgress } from "@/features/daily-challenge/components/use-student-progress";
-import { accountRequest, announceAccountChange, getAccountProgress, leaveAccount, refreshAccountProgress, useAccountProgress } from "./account-progress";
+import { accountRequest, announceAccountChange, discardRejectedAnswers, getAccountProgress, leaveAccount, refreshAccountProgress, useAccountProgress } from "./account-progress";
 import { importLimit, parseElapsed } from "./progress-input";
 
 const messages: Record<string, string> = {
@@ -50,7 +50,7 @@ export function AccountPage({ notice }: { notice?: string }) {
   const profile = account.profile;
   const departingOwner = profile?.id ?? account.expiredOwner;
   const hasLocalHistory = anonymous.answers.size > 0;
-  const synced = account.status === "synced";
+  const synced = account.status === "synced" && !account.rejected;
   const SyncIcon = synced ? CircleCheck : CircleAlert;
 
   useEffect(() => {
@@ -156,17 +156,22 @@ export function AccountPage({ notice }: { notice?: string }) {
       <header className="border-b pb-4 sm:pb-5">
         <h1 className="flex items-center gap-2.5 font-display text-3xl leading-tight font-bold tracking-tight sm:text-4xl">
           <UserRound className="size-6 shrink-0 text-primary" aria-hidden="true" />
-          {profile ? "Sua conta" : account.status === "disabled" || account.status === "checking" ? "Conta" : "Entrar"}
+          {profile ? "Sua conta" : account.status === "anonymous" || account.status === "expired" ? "Entrar" : "Conta"}
         </h1>
       </header>
       <div>
         {message && !account.profile && <p className="mt-5 text-sm" role="status">{message}</p>}
-        {!message && !profile && account.status === "unavailable" && <p className="mt-5 text-sm" role="status">{messages.unavailable}</p>}
         {account.status === "expired" && <p className="mt-5 text-sm" role="status">
           Sua sessão expirou. Entre na mesma conta para retomar a sincronização.
         </p>}
         {account.status === "checking" ? <p className="mt-5 text-sm" role="status">Verificando sessão…</p>
           : account.status === "disabled" ? <p className="mt-5 text-sm">Contas indisponíveis neste ambiente.</p>
+          : !profile && account.status === "unavailable" ? (
+            <div className="mt-5">
+              <p className="text-sm" role="status">Não foi possível verificar sua sessão.</p>
+              <button type="button" className={linkButton} onClick={() => void refreshAccountProgress()}>Tentar novamente</button>
+            </div>
+          )
           : profile ? (
             <>
               {message && <p className="mt-4 text-sm" role="status">{message}</p>}
@@ -184,10 +189,19 @@ export function AccountPage({ notice }: { notice?: string }) {
                   <div className="border-b py-4 text-sm text-muted-foreground">
                     <p className="flex items-start gap-3 leading-6" role="status">
                       <SyncIcon className={"mt-0.5 size-5 shrink-0" + (synced ? " text-success" : "")} aria-hidden="true" />
-                      {synced ? "Progresso sincronizado." : account.status === "pending"
-                        ? "Sincronizando respostas…" : "Sincronização indisponível. Você pode continuar estudando."}
+                      {synced ? "Progresso sincronizado." : account.status === "pending" ? "Sincronizando respostas…"
+                        : account.status === "unavailable" ? "Sincronização indisponível. Você pode continuar estudando."
+                        : "A sincronização tem respostas rejeitadas."}
                     </p>
-                    {account.rejected && <p className="mt-2 text-sm">Uma resposta salva neste navegador não pôde ser sincronizada.</p>}
+                    {account.pendingSync && account.status === "unavailable" && <p className="mt-2 text-sm" role="status">Há respostas corrigidas aguardando sincronização.</p>}
+                    {account.writeFailed && <p className="mt-2 text-sm" role="status">Uma resposta corrigida ainda não foi salva nem sincronizada. Ela só está disponível nesta aba.</p>}
+                    {account.rejected && (
+                      <>
+                        <p className="mt-2 text-sm">As respostas rejeitadas ficam neste navegador e não entram nas estatísticas da conta.</p>
+                        <button type="button" className={linkButton} disabled={busy}
+                          onClick={() => void discardRejectedAnswers(profile.id)}>Remover cópias locais rejeitadas</button>
+                      </>
+                    )}
                     {account.status === "unavailable" && <button type="button" className={linkButton}
                       onClick={() => void refreshAccountProgress()}>Tentar sincronizar novamente</button>}
                   </div>

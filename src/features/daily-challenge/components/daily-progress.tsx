@@ -16,7 +16,8 @@ export function DailyProgress({ summary = false }: { summary?: boolean }) {
   if (summary) {
     return (
       <p aria-live="polite" aria-atomic="true" className={count === total ? "font-semibold text-success" : "font-medium text-foreground"}>
-        {ready ? (count === total ? `Desafio concluído · ${count} de ${total} questões` : `${count} de ${total} questões concluídas`) : "Carregando progresso…"}
+        {ready ? (count === total ? `Desafio concluído · ${count} de ${total} questões` : `${count} de ${total} questões concluídas`)
+          : account.status === "checking" ? "Carregando progresso…" : "Progresso indisponível"}
       </p>
     );
   }
@@ -25,7 +26,7 @@ export function DailyProgress({ summary = false }: { summary?: boolean }) {
     <section aria-label="Progresso do dia" className="border-t-2 border-rule pt-3 text-sm">
       <h2 className="font-semibold">Progresso do dia</h2>
       <div className="mt-3 flex items-baseline justify-between gap-2 text-xs tabular-nums text-muted-foreground">
-        <span>{ready ? `${count} de ${total} questões` : "Carregando…"}</span>
+        <span>{ready ? `${count} de ${total} questões` : account.status === "checking" ? "Carregando…" : "Indisponível"}</span>
         {ready && <span className="font-semibold text-foreground">{Math.round(count / total * 100)}%</span>}
       </div>
       <progress aria-label="Questões concluídas" max={total} value={ready ? count : undefined}
@@ -46,10 +47,15 @@ export function DailyProgress({ summary = false }: { summary?: boolean }) {
           );
         })}
       </ul>
-      {writeFailed && <p className="mt-2">O navegador não conseguiu salvar uma resposta. Ela fica disponível nesta aba enquanto a página estiver aberta.</p>}
+      {writeFailed && <p className="mt-2" role="status">{account.profile
+        ? "Uma resposta corrigida ainda não foi salva nem sincronizada. Ela só está disponível nesta aba."
+        : "O navegador não conseguiu salvar uma resposta. Ela fica disponível nesta aba enquanto a página estiver aberta."}</p>}
+      {account.rejected && <p className="mt-2" role="status">Uma resposta corrigida foi rejeitada na sincronização. Consulte a página Conta.</p>}
+      {account.status === "expired" && <p className="mt-1 text-muted-foreground" role="status">Sua sessão expirou. Entre na mesma conta para retomar seu progresso.</p>}
       {(account.status === "pending" || account.status === "unavailable") && (
         <p className="mt-1 text-muted-foreground" role="status">{account.status === "pending"
-          ? "Sincronizando respostas…" : ready
+          ? "Sincronizando respostas…" : account.pendingSync
+            ? "Há respostas corrigidas aguardando sincronização." : ready
             ? "Sincronização indisponível. Você pode continuar estudando."
             : "Não foi possível verificar sua sessão. Tente novamente após reconectar."}</p>
       )}

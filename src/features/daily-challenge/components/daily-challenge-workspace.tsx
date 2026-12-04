@@ -4,7 +4,6 @@ import { NotebookPen, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { useAccountProgress } from "@/features/account/account-progress";
 import { getScratchpadPresentation } from "../daily-scratchpad";
 import { useDailyScratchpad } from "./daily-scratchpad-provider";
 import { ScratchpadDialog } from "./scratchpad-dialog";
@@ -33,8 +32,7 @@ export function DailyChallengeWorkspace({ questionId, navigation, timer, progres
   const restoreFocus = useRef<boolean | null>(null);
   const panelId = useId();
   const [presentation, setPresentation] = useState<ReturnType<typeof getScratchpadPresentation>>("modal");
-  const checkingAccount = useAccountProgress().status === "checking";
-  const { state, dispatch } = useDailyScratchpad();
+  const { state, dispatch, canEdit, unsavedDrafts } = useDailyScratchpad();
   const opening = state.opening?.questionId === questionId ? state.opening : null;
   const scratchpad = opening && state.drafts.get(questionId);
   const open = Boolean(scratchpad);
@@ -97,14 +95,19 @@ export function DailyChallengeWorkspace({ questionId, navigation, timer, progres
   }
 
   const whiteboard = opening && scratchpad && (
-    <WhiteboardCanvas
-      draft={scratchpad}
-      history={scratchpad.history}
-      dispatchHistory={(action) => dispatch({ type: "history", opening, action })}
-      settings={scratchpad.settings}
-      onSettingsChange={(settings) => dispatch({ type: "settings", opening, settings })}
-      fillAvailableSpace={!desktopOpen}
-    />
+    <>
+      {unsavedDrafts.has(questionId) && <p role="alert" className="shrink-0 text-xs text-muted-foreground">
+        O navegador não conseguiu salvar o rascunho. As alterações ficam apenas nesta aba.
+      </p>}
+      <WhiteboardCanvas
+        draft={scratchpad}
+        history={scratchpad.history}
+        dispatchHistory={(action) => dispatch({ type: "history", opening, action })}
+        settings={scratchpad.settings}
+        onSettingsChange={(settings) => dispatch({ type: "settings", opening, settings })}
+        fillAvailableSpace={!desktopOpen}
+      />
+    </>
   );
 
   return (
@@ -120,7 +123,7 @@ export function DailyChallengeWorkspace({ questionId, navigation, timer, progres
             <button
               ref={openButtonRef}
               type="button"
-              disabled={checkingAccount && !open}
+              disabled={!canEdit && !open}
               aria-label={open ? "Ocultar rascunho" : "Abrir rascunho"}
               aria-haspopup={presentation === "modal" ? "dialog" : undefined}
               aria-expanded={open}

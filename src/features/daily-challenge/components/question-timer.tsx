@@ -2,7 +2,7 @@
 
 import { Pause, Play, RotateCcw } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
-import { getAccountProgress } from "@/features/account/account-progress";
+import { accountReady, getAccountProgress } from "@/features/account/account-progress";
 import { isCurrentWorkDate, readLocal, writeLocal } from "../local-storage";
 import { createQuestionClock, readTimerState, type TimerState } from "../question-timer";
 
@@ -28,6 +28,7 @@ export function QuestionTimer({ storageKey, generation, date, graded, submitting
 }) {
   const controls = useRef<{ toggle: () => void; reset: () => void } | null>(null);
   const [display, setDisplay] = useState<TimerState | null>(null);
+  const [storageFailed, setStorageFailed] = useState(false);
   const visibleTime = graded ? finalMs : display?.elapsedMs;
 
   useLayoutEffect(() => {
@@ -54,18 +55,24 @@ export function QuestionTimer({ storageKey, generation, date, graded, submitting
 
     function checkpoint(render = true) {
       if (!enabled) {
-        if (render) setDisplay(null);
+        if (render) {
+          setDisplay(null);
+          setStorageFailed(false);
+        }
         return;
       }
       const value = { elapsedMs: elapsed(), running };
       if (render) setDisplay(value);
-      if (lastSaved?.elapsedMs === value.elapsedMs && lastSaved.running === value.running) return;
       if (getAccountProgress().generation !== generation || !isCurrentWorkDate(date)) {
         unsavedTimers.delete(storageKey);
         return;
       }
-      if (writeLocal(storageKey, value)) unsavedTimers.delete(storageKey);
-      else unsavedTimers.set(storageKey, value);
+      if (!accountReady()) return;
+      if (unsavedTimers.has(storageKey) || lastSaved?.elapsedMs !== value.elapsedMs || lastSaved.running !== value.running) {
+        if (writeLocal(storageKey, value)) unsavedTimers.delete(storageKey);
+        else unsavedTimers.set(storageKey, value);
+      }
+      if (render) setStorageFailed(unsavedTimers.has(storageKey));
       lastSaved = value;
     }
 
@@ -87,12 +94,14 @@ export function QuestionTimer({ storageKey, generation, date, graded, submitting
     const resume = () => { pageActive = true; onVisibility(); };
     controls.current = {
       toggle() {
+        if (!accountReady()) return;
         restoreLatest();
         enabled = true;
         running = !running;
         sync();
       },
       reset() {
+        if (!accountReady()) return;
         restoreLatest();
         clock.reset();
         sync();
@@ -167,6 +176,9 @@ export function QuestionTimer({ storageKey, generation, date, graded, submitting
           )}
         </div>
       )}
+      {!graded && storageFailed && <p role="alert" className="col-span-full text-xs text-muted-foreground">
+        O navegador não conseguiu salvar o tempo. Ele fica apenas nesta aba.
+      </p>}
     </div>
   );
 }

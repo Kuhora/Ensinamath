@@ -7,7 +7,12 @@ test("permits indexing only on the home page of an explicitly enabled production
   const savedOptIn = process.env.SITE_INDEXABLE;
   const blocked = {
     source: "/:path*",
-    headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+    headers: [
+      { key: "X-Robots-Tag", value: "noindex, nofollow" },
+      { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+      { key: "X-Frame-Options", value: "DENY" },
+      { key: "X-Content-Type-Options", value: "nosniff" },
+    ],
   };
   try {
     delete process.env.VERCEL_ENV;

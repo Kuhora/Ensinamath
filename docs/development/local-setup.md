@@ -1,10 +1,24 @@
 # Ambiente de desenvolvimento
 
-O [README](../../README.md#desenvolvimento) mostra os comandos para instalar as
+O [README](../../README.md#project-setup) mostra os comandos para instalar as
 dependências e iniciar a interface. Configure as credenciais restritas do
 [PostgreSQL local](database.md#configuração-privada) para usar o catálogo real.
-Para navegar pelas três questões sem publicar no catálogo persistente, use o
-[ensaio descartável](calendar.md#ensaio-do-frontend).
+Para verificar o catálogo real em ambiente descartável, use o
+[ensaio do frontend](calendar.md#ensaio-do-frontend) com uma cópia autorizada.
+
+## Ensaio com dados sintéticos
+
+Com Docker Desktop e [Playwright configurado](testing.md#testes-no-navegador), rode:
+
+```bash
+npm run build
+node scripts/account-integration/run.mjs
+```
+
+O [ensaio de contas](accounts.md#ensaio-local) publica um desafio sintético e
+verifica correção, autenticação, sincronização, importação e exclusão. A execução
+usa uma pilha descartável sem acervo privado nem credenciais do Google e encerra
+o frontend ao terminar.
 
 ## Conferir a interface
 

@@ -17,13 +17,14 @@ export async function confirmAnswer(
   progress?: { owner: string; challengeId: string; date: string; elapsedMs: number | null },
 ): Promise<ConfirmedAnswer | { ok: false; reason: ConfirmationFailure }> {
   if (typeof questionId !== "string" || typeof alternativeId !== "string") return { ok: false, reason: "validation" };
+  if (progress && !accountConfig()) return { ok: false, reason: "connection" };
   const result = await gradeItem(questionId, alternativeId);
   if (result.status === "invalid_input") return { ok: false, reason: "validation" };
   if (result.status === "unavailable") return { ok: false, reason: "unavailable" };
   if (result.status !== "ok") return { ok: false, reason: "connection" };
 
   const owner = progress?.owner;
-  const answer = progress && isUuid(owner) && accountConfig() && parseImport([{
+  const answer = progress && isUuid(owner) && parseImport([{
     itemId: questionId, alternativeId, challengeId: progress.challengeId,
     date: progress.date, elapsedMs: parseElapsed(progress.elapsedMs),
   }])?.[0];

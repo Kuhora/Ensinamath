@@ -13,13 +13,18 @@ type Snapshot = {
   expiredOwner?: string;
   answers: Map<string, StudyAnswer>;
   solutions: Map<string, SavedAnswer>;
+  historyReady: boolean;
+  pendingSync: boolean;
+  writeFailed: boolean;
   rejected: boolean;
   generation: number;
 };
-type Remote = { status: "disabled" | "anonymous" | "unavailable" } | { status: "expired"; owner: string } | {
+type Remote = { status: "disabled" | "unavailable" } | { status: "anonymous"; accountsUnavailable?: true }
+  | { status: "expired"; owner: string } | {
   status: "unavailable"; profile: Profile;
-} | { status: "synced"; profile: Profile; answers: AccountAnswer[]; today: SavedAnswer[]; studyUnavailable: boolean };
-type Pending = { answer: SavedAnswer; receipt: string | null };
+} | { status: "synced"; profile: Profile; revision: string; answers: AccountAnswer[]; today: SavedAnswer[]; studyUnavailable: boolean }
+  | { status: "unchanged"; profile: Profile; revision: string };
+type Pending = { answer: SavedAnswer; receipt: string | null; rejected?: true };
 
 const accountData = "ensinamath:account-data:";
 export const accountStorageKey = (key: string, owner: string | null) => owner ? accountData + owner + ":" + key : key;
@@ -28,8 +33,12 @@ const signalKey = "ensinamath:account-changed";
 const outboxPrefix = (owner: string) => accountStorageKey("pending:", owner);
 const queueLock = "ensinamath:account-queue";
 const initial: Snapshot = { status: "checking", profile: null, answers: new Map(), solutions: new Map(),
-  generation: 0, rejected: false };
+  generation: 0, historyReady: false, pendingSync: false, writeFailed: false, rejected: false };
 let snapshot = initial;
+let confirmed: {
+  owner: string; revision: string; refreshedAt: number; studyUnavailable: boolean;
+  answers: Map<string, StudyAnswer>; solutions: Map<string, SavedAnswer>;
+} | null = null;
 let epoch = 0;
 let requests = new AbortController();
 let inFlight: Promise<void> | null = null;
@@ -51,6 +60,23 @@ function forgetPending(owner: string, key: string) {
   outbox.delete(key);
   volatile.delete(key);
   releaseVolatile(owner);
+}
+
+function persistPending(owner: string, key: string, entry: Pending) {
+  outbox.set(key, entry);
+  if (writeLocal(key, entry) ||
+    writeLocal(key, { ...entry, answer: { ...entry.answer, result: { ...entry.answer.result, images: {} } } })) {
+    volatile.delete(key);
+    releaseVolatile(owner);
+    return;
+  }
+  volatile.add(key);
+  if (navigator.locks && !volatileLocks.has(owner)) {
+    // A sleeping tab can have progress that did not fit in shared storage.
+    const lease = Promise.withResolvers<void>();
+    volatileLocks.set(owner, lease.resolve);
+    void navigator.locks.request(outboxPrefix(owner), { mode: "shared" }, () => lease.promise).catch(() => {});
+  }
 }
 
 async function withQueueLock<T>(task: () => T | Promise<T>): Promise<T> {
@@ -85,31 +111,27 @@ export function useAccountProgress() {
   return useSyncExternalStore(subscribe, getAccountProgress, () => initial);
 }
 
-export function accountReady() {
-  return snapshot.status !== "checking" &&
-    (snapshot.status !== "unavailable" || !isUuid(readLocal(ownerKey)));
+export function accountReady(state = snapshot) {
+  return state.profile !== null || state.status === "anonymous" || state.status === "disabled";
 }
 
-function clearScope(owner: string, keepPending = false) {
+function clearScope(owner: string) {
   if (!isUuid(owner)) return;
   const prefix = accountStorageKey("", owner);
   const pending = outboxPrefix(owner);
-  for (const key of localKeys(prefix) ?? []) {
-    if (!keepPending || !key.startsWith(pending)) removeLocal(key);
+  for (const key of localKeys(prefix) ?? []) removeLocal(key);
+  for (const key of outbox.keys()) {
+    if (key.startsWith(pending)) forgetPending(owner, key);
   }
-  if (!keepPending) {
-    for (const key of outbox.keys()) {
-      if (key.startsWith(pending)) forgetPending(owner, key);
-    }
-    if (readLocal(ownerKey) === owner) removeLocal(ownerKey);
-  }
+  if (readLocal(ownerKey) === owner) removeLocal(ownerKey);
 }
 
-function invalidate() {
+function invalidate(status: "checking" | "anonymous" = "checking") {
   epoch++;
+  confirmed = null;
   requests.abort();
   requests = new AbortController();
-  emit({ ...initial, generation: snapshot.generation + 1 });
+  emit({ ...initial, status, generation: snapshot.generation + 1 });
   void refreshAccountProgress();
 }
 
@@ -119,8 +141,9 @@ function accountEvent(event: unknown) {
     return;
   }
   const owner = localObject(event)?.left;
+  const leftCurrent = isUuid(owner) && (owner === snapshot.profile?.id || owner === snapshot.expiredOwner);
   if (isUuid(owner)) clearScope(owner);
-  invalidate();
+  invalidate(leftCurrent ? "anonymous" : "checking");
 }
 
 function notifyTabs(event: "flush" | { left?: string }) {
@@ -134,11 +157,12 @@ export function announceAccountChange(owner?: string) {
   notifyTabs(event);
 }
 
-export async function accountRequest(path: string, body?: object) {
+export async function accountRequest(path: string, body?: object, revision?: string) {
   const signal = AbortSignal.any([requests.signal, AbortSignal.timeout(15_000)]);
   const request = () => fetch(path, {
     credentials: "same-origin", cache: "no-store", signal,
-    ...(body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}),
+    ...(body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
+      : revision ? { headers: { "X-Study-Revision": revision } } : {}),
   });
   // A single browser session shares refresh cookies across all its tabs.
   if (navigator.locks) {
@@ -158,46 +182,78 @@ export async function accountRequest(path: string, body?: object) {
 function applyRemote(remote: Remote, currency: number) {
   if (currency !== epoch) return;
   if (remote.status === "disabled" || remote.status === "anonymous" || remote.status === "expired") {
-    const previous = snapshot.profile?.id ?? readLocal(ownerKey);
+    confirmed = null;
+    const previous = snapshot.profile?.id ?? snapshot.expiredOwner ?? readLocal(ownerKey);
     const expiredOwner = remote.status === "expired" && isUuid(remote.owner) ? remote.owner : isUuid(previous) ? previous : undefined;
-    if (expiredOwner) clearScope(expiredOwner, true);
-    emit({ ...initial, status: expiredOwner && remote.status !== "disabled" ? "expired" : remote.status,
+    const status = expiredOwner && remote.status !== "disabled" ? "expired"
+      : remote.status === "anonymous" && remote.accountsUnavailable ? "disabled" : remote.status;
+    emit({ ...initial, status,
       expiredOwner, generation: snapshot.generation + Number(snapshot.profile !== null) });
     return;
   }
+  if (remote.status === "unavailable" && !("profile" in remote) &&
+    (snapshot.status === "anonymous" || snapshot.status === "disabled" || snapshot.status === "expired")) return;
   const profile = "profile" in remote ? remote.profile : snapshot.profile;
   const owner = profile?.id;
   const changed = owner !== snapshot.profile?.id;
+  if (confirmed?.owner !== owner) confirmed = null;
+  if (remote.status === "synced") {
+    confirmed = {
+      owner: remote.profile.id, revision: remote.revision, refreshedAt: Date.now(), studyUnavailable: remote.studyUnavailable,
+      answers: new Map(remote.answers.map(({ correct, ...entry }) => [answerKey(entry), { ...entry, result: { correct: correct === true } }])),
+      solutions: new Map(remote.today.map((answer) => [answerKey(answer), answer])),
+    };
+  }
   if (owner && (readLocal(ownerKey) === owner || writeLocal(ownerKey, owner))) markedOwner = owner;
-  const base = changed ? { ...initial, generation: snapshot.generation + 1 } : snapshot;
-  const answers = remote.status === "synced" ? new Map(remote.answers.map(({ correct, ...entry }) => [
-    answerKey(entry), { ...entry, result: { correct: correct === true } },
-  ])) : new Map(base.answers);
-  const solutions = remote.status === "synced" ? new Map(remote.today.map((answer) => [answerKey(answer), answer])) : new Map(base.solutions);
-  let count = 0;
+  const serverAnswers = confirmed?.answers ?? initial.answers;
+  const serverSolutions = confirmed?.solutions ?? initial.solutions;
+  let answers = serverAnswers;
+  let solutions = serverSolutions;
+  let pendingSync = false;
+  let writeFailed = false;
+  let rejected = false;
   for (const [key, pending] of outbox) {
     if (!owner || !key.startsWith(outboxPrefix(owner))) continue;
     const id = answerKey(pending.answer);
-    count++;
-    if (!answers.has(id)) answers.set(id, pending.answer);
-    if (!solutions.has(id) && answers.get(id)?.alternativeId === pending.answer.alternativeId) solutions.set(id, pending.answer);
+    if (serverAnswers.has(id)) continue;
+    pendingSync ||= !pending.rejected;
+    rejected ||= pending.rejected === true;
+    writeFailed ||= volatile.has(key);
+    if (!pending.rejected) {
+      if (answers === serverAnswers) answers = new Map(answers);
+      answers.set(id, pending.answer);
+    }
+    if (solutions === serverSolutions) solutions = new Map(solutions);
+    solutions.set(id, pending.answer);
   }
-  emit({ ...base, profile, answers, solutions, status: remote.status === "synced"
-    ? remote.studyUnavailable ? "unavailable" : count ? "pending" : "synced"
-    : remote.status });
+  const historyReady = confirmed !== null;
+  const status = remote.status === "unavailable" || !confirmed || confirmed.studyUnavailable ? "unavailable"
+    : pendingSync ? "pending" : "synced";
+  if (!changed && profile?.email === snapshot.profile?.email && profile?.deletionVerified === snapshot.profile?.deletionVerified &&
+    answers === snapshot.answers && solutions === snapshot.solutions && status === snapshot.status &&
+    historyReady === snapshot.historyReady && pendingSync === snapshot.pendingSync &&
+    writeFailed === snapshot.writeFailed && rejected === snapshot.rejected) return;
+  emit({ profile, answers, solutions, status, historyReady, pendingSync, writeFailed, rejected,
+    generation: snapshot.generation + Number(changed) });
 }
 
-async function fetchRemote() {
-  const response = await accountRequest("/api/study-progress");
-  return await response.json() as Remote;
+async function fetchRemote(): Promise<Remote> {
+  const revision = confirmed && !confirmed.studyUnavailable && Date.now() - confirmed.refreshedAt < 15 * 60_000
+    ? confirmed.revision : undefined;
+  const response = await accountRequest("/api/study-progress", undefined, revision);
+  const remote = await response.json() as Remote;
+  if (remote.status === "unchanged" && (!revision || remote.revision !== revision || remote.profile.id !== confirmed?.owner)) {
+    return { status: "unavailable" };
+  }
+  return remote;
 }
 
 async function synchronize() {
   const currency = epoch;
   try {
-    let remote = await fetchRemote();
+    const remote = await fetchRemote();
     if (currency !== epoch) return;
-    const previous = readLocal(ownerKey);
+    const previous = snapshot.profile?.id ?? snapshot.expiredOwner ?? readLocal(ownerKey);
     if ("profile" in remote && isUuid(previous) && previous !== remote.profile.id) {
       if (await hasPending(previous)) {
         // The browser may have cleared its cookies while retaining the previous queue.
@@ -209,45 +265,65 @@ async function synchronize() {
       if (currency !== epoch) return;
       clearScope(previous);
     }
-    applyRemote(remote, currency);
-    if (remote.status !== "synced") return;
+    if (remote.status !== "synced" && remote.status !== "unchanged") {
+      applyRemote(remote, currency);
+      return;
+    }
     const owner = remote.profile.id;
     const prefix = outboxPrefix(owner);
     for (const key of localKeys(prefix) ?? []) {
       const pending = localObject(readLocal(key));
       const answer = validateSavedAnswer(key.slice(prefix.length), pending?.answer);
-      if (answer && (typeof pending?.receipt === "string" || pending?.receipt === null) && !outbox.has(key)) {
-        outbox.set(key, { answer, receipt: pending.receipt });
-      }
-    }
-    const uploaded: string[] = [];
-    let rejected = false;
-    let failed = false;
-    for (const [key, entry] of outbox) {
-      if (currency !== epoch || snapshot.profile?.id !== owner) return;
-      if (!key.startsWith(prefix)) continue;
-      if (!entry.receipt) { rejected = true; continue; }
-      const response = await accountRequest("/api/study-progress", { action: "retry", expected: owner, receipt: entry.receipt });
-      if (currency !== epoch || snapshot.profile?.id !== owner) return;
-      if (response.status === 401) { invalidate(); return; }
-      if (response.ok) uploaded.push(key);
-      else if (response.status === 400 || response.status === 422) rejected = true;
-      else failed = true;
-    }
-    if (uploaded.length) {
-      remote = await fetchRemote();
-      if (currency !== epoch) return;
-      if (remote.status === "synced" && remote.profile.id === owner) {
-        for (const key of uploaded) {
-          forgetPending(owner, key);
-          removeLocal(key);
-        }
+      if (answer && (typeof pending?.receipt === "string" || pending?.receipt === null) &&
+        (!outbox.has(key) || (pending.rejected === true && !outbox.get(key)?.rejected))) {
+        outbox.set(key, { answer, receipt: pending.receipt, ...(pending.rejected === true ? { rejected: true } : {}) });
       }
     }
     applyRemote(remote, currency);
-    if (snapshot.profile?.id === owner && (failed || rejected || snapshot.rejected)) {
-      emit({ ...snapshot, ...(failed || rejected ? { status: "unavailable" } : {}), rejected });
+    const uploaded = new Set<string>();
+    let failed = false;
+    let changedQueue = false;
+    for (const [key, entry] of outbox) {
+      if (currency !== epoch || snapshot.profile?.id !== owner) return;
+      if (!key.startsWith(prefix)) continue;
+      if (confirmed?.answers.has(answerKey(entry.answer))) {
+        removeLocal(key);
+        forgetPending(owner, key);
+        continue;
+      }
+      if (entry.rejected) continue;
+      const response = entry.receipt
+        ? await accountRequest("/api/study-progress", { action: "retry", expected: owner, receipt: entry.receipt })
+        : null;
+      if (currency !== epoch || snapshot.profile?.id !== owner) return;
+      if (response?.status === 401) { invalidate(); return; }
+      if (response?.ok) uploaded.add(key);
+      else if (!response || response.status === 400 || response.status === 422) {
+        if (outbox.get(key) !== entry) continue;
+        persistPending(owner, key, { ...entry, receipt: null, rejected: true });
+        changedQueue = true;
+      }
+      else failed = true;
     }
+    if (uploaded.size) {
+      const latest = await fetchRemote();
+      if (currency !== epoch) return;
+      if ((latest.status === "synced" || latest.status === "unchanged") && latest.profile.id === owner) {
+        for (const key of uploaded) {
+          const entry = outbox.get(key);
+          const synchronized = entry && (latest.status === "synced"
+            ? latest.answers.some(({ itemId }) => entry.answer.itemId === itemId)
+            : confirmed?.answers.has(answerKey(entry.answer)));
+          if (!synchronized) continue;
+          removeLocal(key);
+          forgetPending(owner, key);
+        }
+      }
+      applyRemote(latest, currency);
+    } else if (changedQueue && confirmed) {
+      applyRemote({ status: "unchanged", profile: remote.profile, revision: confirmed.revision }, currency);
+    }
+    if (failed && snapshot.profile?.id === owner) applyRemote({ status: "unavailable" }, currency);
   } catch {
     applyRemote({ status: "unavailable" }, currency);
   }
@@ -275,19 +351,24 @@ export function queueAccountAnswer(owner: string, answer: SavedAnswer, receipt: 
     const key = outboxPrefix(owner) + id;
     if (snapshot.answers.has(id) || outbox.has(key) || readLocal(key)) return;
     const entry = { answer, receipt };
-    outbox.set(key, entry);
-    if (!writeLocal(key, entry) &&
-      !writeLocal(key, { ...entry, answer: { ...answer, result: { ...answer.result, images: {} } } })) {
-      volatile.add(key);
-      if (navigator.locks && !volatileLocks.has(owner)) {
-        // A sleeping tab can have progress that did not fit in shared storage.
-        const lease = Promise.withResolvers<void>();
-        volatileLocks.set(owner, lease.resolve);
-        void navigator.locks.request(outboxPrefix(owner), { mode: "shared" }, () => lease.promise).catch(() => {});
-      }
-    }
-    emit({ ...snapshot, status: "pending",
+    persistPending(owner, key, entry);
+    emit({ ...snapshot, status: "pending", pendingSync: true, writeFailed: snapshot.writeFailed || volatile.has(key),
       answers: new Map(snapshot.answers).set(id, answer), solutions: new Map(snapshot.solutions).set(id, answer) });
+    void refreshAccountProgress();
+  });
+}
+
+export function discardRejectedAnswers(owner: string) {
+  return withQueueLock(() => {
+    const { profile } = snapshot;
+    if (profile?.id !== owner) return;
+    const prefix = outboxPrefix(owner);
+    for (const [key, entry] of outbox) {
+      if (!key.startsWith(prefix) || !entry.rejected) continue;
+      removeLocal(key);
+      if (readLocal(key) === null) forgetPending(owner, key);
+    }
+    applyRemote({ status: "unavailable", profile }, epoch);
     void refreshAccountProgress();
   });
 }
@@ -338,6 +419,7 @@ export function AccountSync() {
         const owner = snapshot.profile?.id ?? snapshot.expiredOwner;
         if (!event.newValue && owner && event.key.startsWith(outboxPrefix(owner)) && !volatile.has(event.key)) {
           forgetPending(owner, event.key);
+          refresh();
         } else if (event.newValue && owner && event.key.startsWith(outboxPrefix(owner))) {
           refresh();
         }

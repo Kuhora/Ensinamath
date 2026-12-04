@@ -339,10 +339,97 @@ async function preview(page) {
   assert.deepEqual(await raster(page), shown);
 }
 
+async function sessionRecovery(page) {
+  const profile = { id: "c0000000-0000-4000-8000-000000000010", email: "test@example.test", deletionVerified: false };
+  let response = { status: "unavailable" };
+  await page.route("**/api/study-progress", (route) => route.fulfill({
+    status: response.status === "unavailable" ? 503 : 200, json: response,
+  }));
+  const synced = (answers = []) => ({ status: "synced", profile, answers, today: [], studyUnavailable: false });
+  const refresh = () => page.evaluate(() => window.dispatchEvent(new Event("online")));
+  const assertBlocked = async () => {
+    await page.getByRole("status").filter({ hasText: /verificar sua sessão|Sincronização indisponível/ }).waitFor();
+    assert.ok(await button(page, "Abrir rascunho").isDisabled());
+    assert.equal(await page.getByRole("group", { name: "Cronômetro da questão" }).count(), 0);
+  };
+
+  await page.goto(base.href);
+  await assertBlocked();
+  response = synced();
+  await refresh();
+  await open(page, "desktop");
+  await drag(page, [.3, .42], [.7, .42]);
+  const saved = await raster(page);
+  assert.ok(saved.ink > 0);
+  response = { status: "unavailable" };
+  await page.reload();
+  await assertBlocked();
+  response = synced();
+  await refresh();
+  await open(page, "desktop");
+  assert.deepEqual(await raster(page), saved);
+
+  response = { status: "unavailable", profile };
+  await page.goto(new URL("/estatisticas", base).href);
+  const date = new Intl.DateTimeFormat("en-CA", {
+    year: "numeric", month: "2-digit", day: "2-digit", timeZone: "America/Sao_Paulo",
+  }).format(new Date());
+  assert.equal(await page.locator("main time").getAttribute("datetime"), date);
+  await page.getByText("Não foi possível carregar seu histórico.", { exact: true }).waitFor();
+  assert.equal(await page.getByRole("region", { name: "Indicadores gerais" }).count(), 0);
+  response = synced();
+  await button(page, "Tentar novamente").click();
+  await page.getByRole("heading", { name: "Nenhuma resposta validada ainda" }).waitFor();
+
+  response = synced([{
+    itemId: "c0000000-0000-4000-8000-000000000011", challengeId: "c0000000-0000-4000-8000-000000000012",
+    date, difficulty: "easy", alternativeId: "A", correct: true, origin: "imported", validatedByServer: true, elapsedMs: 1000,
+  }]);
+  await refresh();
+  const correct = page.getByText("1 acerto em 1 questão", { exact: true });
+  await correct.waitFor();
+  response = { status: "unavailable", profile };
+  await refresh();
+  await page.getByText("Sincronização indisponível. O histórico pode estar incompleto.", { exact: true }).waitFor();
+  assert.ok(await correct.isVisible());
+}
+
+async function persistenceFallback(page) {
+  await page.addInitScript(() => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (!window.allowStudyWrites && (key.startsWith("ensinamath:draft:") || key.startsWith("ensinamath:timer:"))) {
+        throw new DOMException("Quota exceeded", "QuotaExceededError");
+      }
+      return setItem.call(this, key, value);
+    };
+  });
+  await page.route("**/api/study-progress", (route) => route.fulfill({ json: { status: "anonymous" } }));
+  await page.goto(base.href);
+  await button(page, "Iniciar cronômetro").click();
+  await open(page, "desktop");
+  await drag(page, [.3, .42], [.7, .42]);
+  assert.ok((await raster(page)).ink > 0);
+  const timerWarning = page.getByText("O navegador não conseguiu salvar o tempo. Ele fica apenas nesta aba.", { exact: true });
+  const draftWarning = page.getByText("O navegador não conseguiu salvar o rascunho. As alterações ficam apenas nesta aba.", { exact: true });
+  await timerWarning.waitFor();
+  await draftWarning.waitFor();
+  await page.evaluate(() => { window.allowStudyWrites = true; });
+  await drag(page, [.3, .58], [.7, .58]);
+  await draftWarning.waitFor({ state: "hidden" });
+  await button(page, "Pausar cronômetro").click();
+  await timerWarning.waitFor({ state: "hidden" });
+  const saved = await raster(page);
+  await page.reload();
+  await button(page, "Retomar cronômetro").waitFor();
+  await open(page, "desktop");
+  assert.deepEqual(await raster(page), saved);
+}
+
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_BROWSER });
 const results = [];
 try {
-  for (const run of [desktop, responsive, concurrent, preview]) {
+  for (const run of [sessionRecovery, persistenceFallback, desktop, responsive, concurrent, preview]) {
     const page = await browser.newPage({
       viewport: { width: 1440, height: 900 },
       colorScheme: "light",
@@ -353,6 +440,8 @@ try {
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (message) => {
+      if (run === sessionRecovery && message.location().url === new URL("/api/study-progress", base).href &&
+          /responded with a status of 503/.test(message.text())) return;
       if (["warning", "error"].includes(message.type())) errors.push(message.text());
     });
     try {

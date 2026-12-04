@@ -1,5 +1,5 @@
 import { resolveContentImages } from "@/components/content/content-image";
-import { authUnavailable, openAccount, privateJson, readPrivatePost } from "@/features/account/auth-server";
+import { authUnavailable, getAccountConfiguration, hasAccountCookies, openAccount, privateJson, readPrivatePost } from "@/features/account/auth-server";
 import { parseImport, type AccountAnswer } from "@/features/account/progress-input";
 import { readReceipt } from "@/features/account/progress-receipt";
 import { gradeItem } from "@/features/daily-challenge/challenge-access";
@@ -8,9 +8,14 @@ import { officialToday } from "@/features/daily-challenge/official-date";
 import type { SavedAnswer } from "@/features/daily-challenge/student-progress";
 import { queryDatabase } from "@/lib/database/server";
 
-export async function GET() {
+export async function GET(request: Request) {
   const account = await openAccount();
-  if (!account) return privateJson({ status: "disabled" });
+  if (!account) {
+    const { status } = getAccountConfiguration();
+    if (status === "disabled") return privateJson({ status });
+    return await hasAccountCookies() ? privateJson({ status: "unavailable" }, 503)
+      : privateJson({ status: "anonymous", accountsUnavailable: true });
+  }
   try {
     const { data: { user }, error } = await account.getUser();
     if (authUnavailable(error)) return privateJson({ status: "unavailable" }, 503);
@@ -19,6 +24,19 @@ export async function GET() {
       return privateJson(owner ? { status: "expired", owner } : { status: "anonymous" });
     }
     const profile = { id: user.id, email: user.email ?? "", deletionVerified: await account.deletionAllowed() };
+    const date = officialToday();
+    const revision = (count: number) => `${user.id}:${date}:${count}`;
+    const known = request.headers.get("X-Study-Revision");
+    if (known) {
+      // Account writes only insert new items. The client periodically reloads even
+      // an unchanged revision for maintenance updates and current presentations.
+      const { count, error } = await account.client.from("study_answers")
+        .select("item_id", { head: true, count: "exact" }).eq("owner_id", user.id);
+      if (error) return privateJson({ status: "unavailable", profile }, 503);
+      if (count !== null && known === revision(count)) {
+        return privateJson({ status: "unchanged", profile, revision: known });
+      }
+    }
     const answers: AccountAnswer[] = [];
     let cursor: string | undefined;
     for (;;) {
@@ -38,7 +56,6 @@ export async function GET() {
       cursor = data.at(-1)?.item_id;
     }
 
-    const date = officialToday();
     const today: SavedAnswer[] = [];
     let studyUnavailable = false;
     await Promise.all(answers.filter((answer) => answer.date === date && answer.validatedByServer).map(async (answer) => {
@@ -49,7 +66,7 @@ export async function GET() {
       }
       today.push({ ...answer, result: { ...grade.value, images: await resolveContentImages(grade.value.solution) } });
     }));
-    return privateJson({ status: "synced", profile, answers, today, studyUnavailable });
+    return privateJson({ status: "synced", profile, revision: revision(answers.length), answers, today, studyUnavailable });
   } catch {
     return privateJson({ status: "unavailable" }, 503);
   }
@@ -57,7 +74,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   const account = await openAccount();
-  if (!account) return privateJson({ status: "disabled" }, 503);
+  if (!account) return privateJson({ status: getAccountConfiguration().status === "disabled" ? "disabled" : "unavailable" }, 503);
   const body = localObject(await readPrivatePost(request, account.config.site, 131_072));
   if (!body) return privateJson({ status: "invalid" }, 400);
   try {

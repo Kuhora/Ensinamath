@@ -89,6 +89,9 @@ const text = (page, value) => page.getByText(value, { exact: true });
 const link = (page, name) => page.getByRole("link", { name, exact: true });
 const stats = "/api/study-progress";
 const progress = async (page) => (await page.request.get(site + stats)).json();
+const checkRevision = async (page, revision) => (await page.request.get(site + stats, {
+  headers: { "X-Study-Revision": revision },
+})).json();
 const mutate = (page, payload, origin = site) => page.request.post(site + stats,
   { headers: { Origin: origin, "Content-Type": "application/json" }, data: payload });
 const access = (key, bearer) => createClient(api, key, {
@@ -194,6 +197,8 @@ export async function testBrowser(stack) {
     a.setDefaultTimeout(10_000);
     const initial = await a.goto(site);
     assert.equal(initial.status(), 200);
+    assert.equal(initial.headers()["x-content-type-options"], "nosniff");
+    assert.equal(initial.headers()["content-security-policy"], "frame-ancestors 'none'");
     assert.doesNotMatch(await initial.text(), /Resolução do item de teste\.|correctAlternativeId/);
     assert.doesNotMatch(await (await a.request.get(site, { headers: { RSC: "1" } })).text(),
       /Resolução do item de teste\.|correctAlternativeId/);
@@ -217,6 +222,19 @@ export async function testBrowser(stack) {
     await a.reload();
     await text(a, solution).waitFor({ state: "attached" });
     log("contas desativadas com credenciais presentes, rotas privadas bloqueadas e estudo anônimo preservado");
+    await stop();
+    stop = await start({ ...stack.env, ACCOUNT_PROGRESS_SECRET: "" });
+    assert.deepEqual(await progress(a), { status: "anonymous", accountsUnavailable: true });
+    await a.goto(site);
+    await until(() => button(a, "Abrir rascunho").isEnabled(), "O visitante precisa poder usar o rascunho.");
+    const invalidConfigWrite = await mutate(a, { action: "retry", expected: items[0].itemId, receipt: null });
+    assert.equal(invalidConfigWrite.status(), 503);
+    assert.equal((await invalidConfigWrite.json()).status, "unavailable");
+    const invalidConfigSession = await a.request.get(site + stats, {
+      headers: { Cookie: "ensinamath-account-owner=" + items[0].itemId },
+    });
+    assert.equal(invalidConfigSession.status(), 503);
+    log("chave inválida bloqueia contas sem impedir o estudo anônimo");
     await stop();
     stop = await start(stack.env);
 
@@ -252,6 +270,12 @@ export async function testBrowser(stack) {
     const original = await progress(a);
     const owner = original.profile.id;
     assert.equal(original.answers.length, 0);
+    assert.equal(typeof original.revision, "string");
+    const unchanged = await checkRevision(a, original.revision);
+    assert.equal(unchanged.status, "unchanged");
+    assert.equal(unchanged.profile.id, owner);
+    assert.equal(Object.hasOwn(unchanged, "answers"), false);
+    assert.equal(Object.hasOwn(unchanged, "today"), false);
     assert.equal((await a.request.get(site + stats)).headers()["cache-control"], "private, no-store");
     assert.equal((await a.request.get(confirmUrl, { maxRedirects: 0 })).headers().location, site + "/conta?estado=oauth-invalido");
     assert.equal((await mobile.request.get(confirmUrl, { maxRedirects: 0 })).headers().location, site + "/conta?estado=oauth-invalido");
@@ -271,7 +295,10 @@ export async function testBrowser(stack) {
     await a.unroute("**" + stats, alterImport);
     assert.equal(importResponse.status(), 200, "O histórico anônimo deve ser aceito na conta.");
     await text(a, "Histórico importado e respostas corrigidas pelo servidor.").waitFor();
-    const imported = (await progress(a)).answers[0];
+    const changed = await checkRevision(a, original.revision);
+    assert.equal(changed.status, "synced");
+    assert.notEqual(changed.revision, original.revision);
+    const imported = changed.answers[0];
     assert.equal(imported.correct, false);
     assert.equal(imported.origin, "imported");
     assert.equal(imported.validatedByServer, true);
@@ -298,6 +325,34 @@ export async function testBrowser(stack) {
       await page.getByRole("table", { name: "Histórico" }).getByText("1 importada", { exact: true }).waitFor();
     }
     log("acerto local adulterado ignorado e importação corrigida incluída nos indicadores em dois dispositivos");
+    const rejectedTester = await browser.newPage();
+    try {
+      await login(rejectedTester, "rejeitada@ensinamath.test");
+      assert.equal((await checkRevision(rejectedTester, original.revision)).status, "synced");
+      await rejectedTester.goto(site);
+      let retryRequests = 0;
+      await rejectedTester.route("**" + stats, (route) => {
+        if (route.request().method() !== "POST") return route.continue();
+        retryRequests++;
+        return route.continue({ postData: { ...route.request().postDataJSON(), receipt: null } });
+      });
+      await grade(rejectedTester, 0);
+      const rejection = "Uma resposta corrigida foi rejeitada na sincronização. Consulte a página Conta.";
+      await text(rejectedTester, rejection).waitFor();
+      await rejectedTester.reload();
+      await text(rejectedTester, rejection).waitFor();
+      assert.equal(retryRequests, 1, "Um comprovante rejeitado definitivamente não deve voltar à fila.");
+      assert.deepEqual((await progress(rejectedTester)).answers, []);
+      await rejectedTester.goto(site + "/conta");
+      const discard = button(rejectedTester, "Remover cópias locais rejeitadas");
+      await discard.click();
+      await discard.waitFor({ state: "hidden" });
+      await text(rejectedTester, "Progresso sincronizado.").waitFor();
+      assert.equal(await rejectedTester.evaluate(() => Object.keys(localStorage).some((key) => key.includes(":pending:"))), false);
+    } finally {
+      await rejectedTester.close();
+    }
+    log("comprovante rejeitado é sinalizado, persiste após recarga e requer remoção explícita");
     const importTester = await browser.newPage();
     try {
       await login(importTester, "importacao@ensinamath.test");
@@ -345,6 +400,7 @@ export async function testBrowser(stack) {
     await a.goto(site + "/?difficulty=hard");
     await a.getByText("Não foi possível verificar sua sessão. Tente novamente após reconectar.", { exact: true }).waitFor();
     assert.equal(await a.getByRole("radio").first().isEnabled(), false);
+    assert.equal(await button(a, "Abrir rascunho").isEnabled(), false);
     await a.unroute("**" + stats, unavailable);
     await a.evaluate(() => window.dispatchEvent(new Event("online")));
 
@@ -435,6 +491,7 @@ export async function testBrowser(stack) {
       };
     });
     await grade(a, 1);
+    await text(a, "Uma resposta corrigida ainda não foi salva nem sincronizada. Ela só está disponível nesta aba.").waitFor();
     await button(logoutTab, "Sair da conta").click();
     await text(logoutTab, "As respostas pendentes serão perdidas se você sair agora.").waitFor();
     await button(logoutTab, "Cancelar saída").click();

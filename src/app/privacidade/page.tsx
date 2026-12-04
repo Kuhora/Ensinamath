@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 export const metadata: Metadata = {
   title: "Privacidade",
-  description: "Saiba como o RoadMath trata dados e como apagar seu progresso local.",
+  description: "Saiba como o RoadMath trata o progresso de estudo e os dados da conta.",
   robots: { index: false, follow: false },
 };
 
@@ -16,8 +16,8 @@ export default function PrivacyPage() {
       <header className="space-y-3">
         <h1 className="text-[2rem] leading-tight font-semibold tracking-tight sm:text-[2.75rem]">Aviso de privacidade</h1>
         <p>
-          O RoadMath é gratuito e pode ser usado sem cadastro. A criação de contas, a entrada e a sincronização
-          de progresso estão desabilitadas no lançamento.
+          O RoadMath é gratuito e pode ser usado sem cadastro. Quando disponível, a conta é opcional e
+          permite sincronizar o progresso entre dispositivos.
         </p>
       </header>
 
@@ -25,44 +25,67 @@ export default function PrivacyPage() {
         <h2 className={headingClass}>O que fica no seu navegador</h2>
         <p>
           O navegador guarda seu progresso, as respostas corrigidas, os tempos do cronômetro, os rascunhos
-          da lousa e a preferência de tema. O site usa esse progresso para calcular suas estatísticas neste
-          navegador. Ao confirmar uma resposta, o site envia ao servidor a questão e a alternativa escolhida
-          para receber a correção.
+          da lousa e a preferência de tema. Sem conta, as estatísticas usam o histórico deste navegador.
+          Ao confirmar uma resposta, o site envia ao servidor a questão e a alternativa escolhida para receber
+          a correção.
         </p>
       </section>
 
       <section className={sectionClass}>
-        <h2 className={headingClass}>Como apagar seus dados locais</h2>
+        <h2 className={headingClass}>Conta, sincronização e importação</h2>
         <p>
-          Nas configurações do navegador, abra a área de privacidade ou de dados de sites. Procure por{" "}
-          <strong className="font-medium">roadmath.vercel.app</strong>, apague os dados desse site e recarregue
-          a página. Isso apaga o progresso, as estatísticas, os tempos, os rascunhos e as preferências
-          guardados nesse navegador. Repita em cada navegador ou dispositivo que você usou.
+          Se você escolher entrar, o Google confirma sua identidade e fornece ao Supabase Auth seu
+          identificador, e-mail e dados básicos de perfil, como nome e foto, quando disponíveis. O RoadMath
+          mostra seu e-mail, usa um identificador para vincular seu progresso e usa cookies para manter a sessão.
         </p>
         <p>
-          O RoadMath não define um prazo automático para o histórico de estudo ou o tema. Ao reconhecer
-          um novo dia de desafio, o site remove os rascunhos e os cronômetros em andamento de dias anteriores
-          quando consegue acessar o armazenamento. O tempo das respostas já corrigidas fica no histórico.
+          A conta guarda as questões respondidas, as alternativas escolhidas, os resultados, as datas, a
+          dificuldade, o assunto disponível e o tempo, se registrado. Você pode copiar o histórico deste
+          navegador para a conta mediante confirmação. O servidor confere os acertos e mantém identificadas
+          as respostas importadas. Os tempos importados são medições locais e ficam fora das médias.
+        </p>
+        <p>
+          Os rascunhos e cronômetros em andamento ficam no dispositivo. Se a sessão expirar, esses dados
+          e as respostas pendentes da conta ficam separados do histórico de visitante e podem ser retomados
+          ao entrar na mesma conta, enquanto ainda estiverem disponíveis no navegador.
+        </p>
+      </section>
+
+      <section className={sectionClass}>
+        <h2 className={headingClass}>Retenção e exclusão</h2>
+        <p>
+          Nas configurações do navegador, abra a área de privacidade ou de dados de sites. Procure por{" "}
+          <strong className="font-medium">roadmath.vercel.app</strong>, apague os dados do site e recarregue a página.
+          Isso remove o progresso local, os tempos, os rascunhos, os cookies e as preferências desse navegador.
+          Repita em cada navegador ou dispositivo que você usou.
+        </p>
+        <p>
+          Ao reconhecer um novo dia de desafio, o RoadMath remove os rascunhos e cronômetros em andamento
+          de dias anteriores quando consegue acessar o armazenamento. O histórico de visitante e a preferência
+          de tema ficam no navegador até que os dados locais sejam apagados. O histórico sincronizado fica
+          vinculado à conta.
+        </p>
+        <p>
+          Em <strong className="font-medium">Conta</strong>, você pode excluir a conta do RoadMath após reconfirmar
+          sua identidade com o Google. A exclusão remove o cadastro e as respostas sincronizadas, inclusive as
+          importadas, da base ativa. Também remove os dados locais da conta no navegador usado para a exclusão.
+          A conta do Google e o histórico de visitante permanecem. A retenção de registros técnicos e eventuais
+          cópias de segurança segue as configurações e políticas dos serviços envolvidos.
         </p>
       </section>
 
       <section className={sectionClass}>
         <h2 className={headingClass}>Hospedagem e dados técnicos</h2>
         <p>
-          A Vercel hospeda o site e pode tratar dados de acesso, como endereço IP, horário e página
-          solicitada. O Supabase fornece o banco de questões e o armazenamento de figuras. Os
-          provedores podem gerar registros técnicos de conexão e erros para manter o serviço
-          disponível, diagnosticar falhas e proteger a infraestrutura.
+          A Vercel hospeda o site. O Supabase fornece autenticação, banco de dados e armazenamento de
+          figuras. O Google verifica a identidade quando você escolhe entrar. Os provedores podem tratar
+          registros técnicos de acesso, como endereço IP, horário, página solicitada e erros, para operar
+          e proteger seus serviços.
         </p>
         <p>
-          Saiba mais nos avisos de privacidade da <a className={linkClass} href="https://vercel.com/legal/privacy-notice">Vercel</a>
-          {" "}e do <a className={linkClass} href="https://supabase.com/privacy">Supabase</a>.
-        </p>
-        <p>
-          No plano Hobby, os <a className={linkClass} href="https://vercel.com/docs/logs/runtime">logs de execução da Vercel</a>
-          {" "}ficam disponíveis no painel por 1 hora. O plano Free informa 1 dia de retenção para os{" "}
-          <a className={linkClass} href="https://supabase.com/pricing">logs de API e banco do Supabase</a>.
-          Essas janelas se referem a esses registros específicos dos planos.
+          Saiba mais nos avisos de privacidade da <a className={linkClass} href="https://vercel.com/legal/privacy-notice">Vercel</a>,
+          {" do "}<a className={linkClass} href="https://supabase.com/privacy">Supabase</a>{" e do "}
+          <a className={linkClass} href="https://policies.google.com/privacy?hl=pt-BR">Google</a>.
         </p>
       </section>
 
@@ -86,7 +109,7 @@ export default function PrivacyPage() {
         </p>
         <p>
           Para conhecer todos os direitos ou saber como apresentar uma petição, consulte a{" "}
-          <a className={linkClass} href="https://www.gov.br/anpd/pt-br/assuntos/titular-de-dados-1/direito-dos-titulares">orientação da ANPD</a>.
+          <a className={linkClass} href="https://www.gov.br/anpd/pt-br/assuntos/titular-de-dados/direito-dos-titulares">orientação da ANPD</a>.
         </p>
       </section>
 

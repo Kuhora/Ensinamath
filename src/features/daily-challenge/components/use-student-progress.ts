@@ -79,8 +79,9 @@ export function useStudentProgress() {
   const anonymous = useAnonymousProgress();
   const account = useAccountProgress();
   return account.profile
-    ? { ready: true, answers: account.answers, solutions: account.solutions, writeFailed: false, account }
-    : { ...anonymous, ready: anonymous.ready && accountReady(), solutions: anonymous.answers, account };
+    ? { ready: true, answers: account.answers, solutions: account.solutions, writeFailed: account.writeFailed, account }
+    : accountReady(account) ? { ...anonymous, solutions: anonymous.answers, account }
+      : { ...initial, solutions: initial.answers, account };
 }
 
 export function getAnonymousProgress() {
