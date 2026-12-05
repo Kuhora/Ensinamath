@@ -83,6 +83,12 @@ export default function PrivacyPage() {
           e proteger seus serviços.
         </p>
         <p>
+          Usamos o Vercel Web Analytics para medir o tráfego, como visualizações de páginas, tipo de
+          dispositivo e localização aproximada. A medição não usa cookies de analytics nem envia
+          eventos personalizados, e-mails ou identificadores de contas. Páginas com parâmetros na URL
+          e rotas de retorno da autenticação ficam fora da coleta.
+        </p>
+        <p>
           Saiba mais nos avisos de privacidade da <a className={linkClass} href="https://vercel.com/legal/privacy-notice">Vercel</a>,
           {" do "}<a className={linkClass} href="https://supabase.com/privacy">Supabase</a>{" e do "}
           <a className={linkClass} href="https://policies.google.com/privacy?hl=pt-BR">Google</a>.

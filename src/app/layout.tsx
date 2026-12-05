@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { Geist } from "next/font/google";
 import { ThemeProvider } from "next-themes";
+import { Suspense } from "react";
 import { AppShell } from "@/components/shell/app-shell";
 import { AccountSync } from "@/features/account/account-progress";
+import { TrafficAnalytics } from "@/features/analytics/traffic-analytics";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -39,6 +41,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <AccountSync />
           <AppShell>{children}</AppShell>
         </ThemeProvider>
+        <Suspense fallback={null}>
+          <TrafficAnalytics />
+        </Suspense>
       </body>
     </html>
   );

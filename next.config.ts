@@ -10,6 +10,7 @@ const nextConfig: NextConfig = {
           { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
           { key: "X-Frame-Options", value: "DENY" },
           { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin" },
         ],
       },
       ...(process.env.VERCEL_ENV === "production" && process.env.SITE_INDEXABLE === "1" ? [{
